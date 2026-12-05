@@ -33,7 +33,8 @@ actor. To move:
   `<name>_braid.pb.go`: delete the `_grpcproc.pb.go` files.
 - The options are `braid/v1/options.proto`'s: `(braid.v1.process)` and
   `(braid.v1.send)`, in place of `grpcproc.v1`'s, their fields as they
-  were. Their numbers are 51101, not 51001, so a proto still marked with
+  were. Copy the file in place of `grpcproc/v1/options.proto` as the
+  README says, into a buf module the generation leaves out. Their numbers are 51101, not 51001, so a proto still marked with
   the old options gets nothing.
 - Topics are not generated (D7): the `(grpcproc.v1.topic)` option is gone
   until pubsub moves to braid. Drop the rpc, and name the topic by hand.

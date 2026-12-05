@@ -24,7 +24,9 @@ the proc and actor `go.mod` requires, and `actor_test.go`, which runs that
 output under a supervisor on `proctest` nodes;
 `internal/protocgen/testdata/image.txtpb` is their descriptors, comments
 included, as `buf build` writes them, which the tests hand the plugin as
-protoc would.
+protoc would. The README's program is `testpb/readme_test.go`'s example,
+which `TestREADME` keeps equal to it, and `scripts/readme.sh` follows the
+README's setup in a new module, as CI does.
 
 ## Working rules
 
@@ -69,6 +71,12 @@ go vet ./... && golangci-lint run ./...              # lint (config in .golangci
 test -z "$(gofmt -l .)"                              # formatting gate
 buf lint && buf generate                             # after editing a .proto or the generator
 go run github.com/bufbuild/buf/cmd/buf@v1.76.0 build --as-file-descriptor-set --exclude-imports --path internal/protocgen/testpb -o internal/protocgen/testdata/image.txtpb  # after editing the test protos
+```
+
+After editing the README's contract, setup or program:
+
+```sh
+BUF="go run github.com/bufbuild/buf/cmd/buf@v1.76.0" scripts/readme.sh  # follows it in a new module
 ```
 
 `buf generate` needs `protoc-gen-go` v1.36.12, the version CI regenerates

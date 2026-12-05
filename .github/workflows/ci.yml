@@ -64,3 +64,7 @@ jobs:
           buf build --as-file-descriptor-set --exclude-imports --path internal/protocgen/testpb -o internal/protocgen/testdata/image.txtpb
           # status, not diff: a generated file never committed is untracked.
           test -z "$(git status --porcelain -- '*.pb.go' internal/protocgen/testdata)" || (git status --short -- '*.pb.go' internal/protocgen/testdata && git diff -- '*.pb.go' internal/protocgen/testdata && echo "generated code is stale: run buf generate, and buf build for the test image (see CLAUDE.md)" && exit 1)
+      # The README's contract, buf.yaml, buf.gen.yaml and program, in a new
+      # module whose plugin is this checkout.
+      - name: Follow the README
+        run: scripts/readme.sh "$RUNNER_TEMP/app"

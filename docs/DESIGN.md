@@ -1,8 +1,65 @@
 # protoc-gen-braid — design
 
-What the plugin writes, and why each part of it is there.
-[INVARIANTS.md](INVARIANTS.md) says what it promises and which tests hold
-it to that.
+What a contract is, what the plugin writes from it, and why each part of
+it is there. [INVARIANTS.md](INVARIANTS.md) says what it promises and
+which tests hold it to that.
+
+## Contracts as services
+
+A process's protocol is a proto `service` marked with an option, and the
+Go of it is generated, as gRPC's stubs are:
+
+```proto
+service Runner {
+  option (braid.v1.process) = {name: "tools"};
+  rpc Run(tools.v1.Run) returns (Ran);                       // a call, answered with Ran
+  rpc Note(tools.v1.Note) returns (google.protobuf.Empty) {  // a send: nothing answers it
+    option (braid.v1.send) = true;
+  }
+}
+```
+
+The rest of what an application would write by hand has a form in the
+service:
+
+- A process named per instance, a room as `"room:" + id`, says
+  `{prefix: "room:"}` instead of a name, and gets `RoomProcess(id)`,
+  `RoomAt(node, id)` and `RoomGlobal(id)`. One with neither is addressed
+  by PID, or by the name the application gives its child.
+- A request with no fields is left out of the signatures: `Clear(ctx,
+  from)` on the address, and `Clear(p, m)` on the handler. A field added
+  later changes them, which is when callers should notice.
+- A service may not share a name with a message in protobuf, so
+  `{go_name: "Relay"}` lets the proto say `RelayProcess` while the Go is
+  `RelayAddr`.
+- An rpc named as its request is, `Run` and `Note` above, names the
+  message qualified, `tools.v1.Run`: inside the service the bare name is
+  the rpc's.
+- A message the process takes from elsewhere, one it sends itself after a
+  `time.AfterFunc` say, is declared as a send, and dispatched like one.
+- A service without the option is left alone, so a gRPC service and a
+  process can share a file.
+
+A message's full protobuf name is part of the protocol: proc sends a body
+under it, and the receiving node looks it up in its registry, so renaming
+a message, `Relay` to `RelayEndpoint` say, breaks the wire between nodes of
+the two versions even with its fields unchanged: a send of it is a dead
+letter there, a call of it is answered `proc.ErrType`. `buf breaking` with
+the `FILE` category reports a rename as a deleted message, which is the
+signal to watch for. Renaming an rpc changes the Go and not the wire, as
+no rpc's name travels.
+
+**Why a service and not a message with a `oneof` of operations.** A
+service already states each request with its reply, which is what a
+hand-written address repeats and gets out of step with; `buf lint` and
+every proto tool understand it; and it has a server side, so a forgotten
+rpc is a compile error in the handler rather than a case missing from a
+switch. The cost is that the process's mailbox is `proto.Message`: each
+request travels as its own message, and the type check moves from the
+node's delivery, which checks a typed mailbox's one type, to the
+generated dispatch, which answers `proc.ErrType` to a stranger. What a
+caller sees is the same. What the service cannot say is written by hand
+around the generated types.
 
 ## What is generated, and why
 
@@ -108,3 +165,30 @@ each rule and its tests.
   two rpcs of one kind take one message; a call and a send may (I07).
 - **What a process is.** No streaming, and a send returns `Empty` (I06); a
   process has a name, a prefix or neither (I09).
+
+## Installing
+
+The plugin is a tool of the application's module, `go get -tool`, as
+protoc-gen-go is: generated code is written against proc's and actor's
+API, which the plugin's `go.mod` requires, so the version that generates
+is the version the application builds with, and `buf generate` runs the
+same plugin on every machine, through `go tool`.
+
+The options are `braid/v1/options.proto`, which a contract imports, and
+whose Go, `braidv1`, is the plugin module's (D5). buf resolves an import
+from the files of its workspace or from the Buf Schema Registry, where
+this repository does not publish, so an application copies the one file,
+which imports only `descriptor.proto`, into a directory of its own,
+`third_party`, a module of its `buf.yaml` that lint ignores and
+`buf.gen.yaml` does not name as an input, so nothing generates its Go
+twice (D15). The copy is checked against the module's in CI with `diff`,
+so an upgrade of the plugin that changes the options fails the build
+rather than generating from a stale copy. The README has the commands and
+both files, and `scripts/readme.sh` follows them in CI.
+
+buf's `STANDARD` lint rules are written for gRPC, and a contract breaks
+four of them by design, which the README's `buf.yaml` excepts:
+`SERVICE_SUFFIX` (a `Runner`, not a `RunnerService`),
+`RPC_REQUEST_STANDARD_NAME` and `RPC_RESPONSE_STANDARD_NAME` (a request
+is the message, not `RunRequest`), and `RPC_REQUEST_RESPONSE_UNIQUE`
+(every send returns `Empty`).

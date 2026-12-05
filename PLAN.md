@@ -27,7 +27,12 @@ every identifier and option but the exported dispatch (D13),
 `docs/DESIGN.md` gives each its reason and `CHANGES.md` says how to move
 from v0.17.0; the four bugs the import's review found are fixed, and a
 fifth, a process with no rpcs that did not compile, each with its tests
-and its section of the map (D14, I16). Phase 4 is next.
+and its section of the map (D14, I16). Phase 4 is done: the README has a
+contract, the setup and a whole program, which `TestREADME` keeps equal
+to an example the tests run and `scripts/readme.sh` follows in a new
+module in CI; the command's doc and `docs/DESIGN.md`, the forms and why a
+service, are checked against the code; Q2 is settled (D15). Phase 5 is
+next, after proc's and actor's v0.1.0.
 
 ## Decisions
 
@@ -47,6 +52,7 @@ and its section of the map (D14, I16). Phase 4 is next.
 | D12 | The handler interface embeds actor's `Initializer`, `Terminator`, `DownHandler` and `ExitedHandler` of `proto.Message`, and `Unimplemented<S>Handler` does nothing in their methods | A lifecycle method of the wrong signature, `Init(*proc.Process[*Ping])` say, is a compile error where the interface is needed, `<S>Child` or `Run<S>`, instead of a method `Serve` never finds; so is one on the pointer of a handler passed by value, which hides the embedded one and leaves the value none. Nothing else a handler sees changes: actor's loop does with an `Init`, `HandleDown` or `HandleExited` that returns nil, and a `Terminate` that does nothing, what it does without them. A panic is now always recovered and raised again by the loop's `Terminate` defer; the stack proc logs keeps the frames where it began. An implementation embeds `Unimplemented<S>Handler` by value, as gRPC's do, or writes all four: embedded as a nil pointer, its `Init` panics at every start |
 | D13 | Phase 3's audit: every generated identifier and option is kept, for the reasons `docs/DESIGN.md` gives, but `Handle<S>Call` and `Handle<S>Message`, now `handle<S>Call` and `handle<S>Message`; and `HandleCall` and `HandleMessage` leave the names an rpc may not have | `Run<S>` is how a handler runs, so no actor of the application's hands to the dispatch, and unexported it is no API to keep; a message taken other than through the address is declared as a send. The handler is no `actor.Handler`, and `Serve` looks for neither method on it, so an rpc of either name collides with nothing |
 | D14 | The checks span the Go package: the identifiers and the registered names of every file of it in the request, asked for or only imported; a name under a prefix, and a prefix that begins another, are refused | Its files declare into one namespace, and its processes run on the same nodes. Two packages' processes may share a name, which is theirs to keep apart. A process with neither name nor prefix is named by the application, unchecked |
+| D15 | An application's build finds `braid/v1/options.proto` as a copy (Q2): the README's commands copy it from the plugin module into `third_party/braid/v1`, a module of the application's `buf.yaml` that lint ignores and `buf.gen.yaml` does not name as an input, and `diff` it against the module's in CI | No registry and nothing to publish before v0.1.0; an upgrade that changes the options fails the application's check rather than generating from a stale copy. The Buf Schema Registry stays the move if the example repository shows the copy is where people trip. `scripts/readme.sh` follows the README's setup in CI, so the commands and files it gives work |
 
 ## Open questions
 
@@ -55,7 +61,6 @@ settles it, and moves to the decisions once settled.
 
 | # | Question | Default | Settled in |
 |---|---|---|---|
-| Q2 | How does an application's build find `braid/v1/options.proto`? | It copies the one file, which imports only `descriptor.proto`, into its proto tree and leaves it out of its generation, as grpcproc's applications did; the Buf Schema Registry if the example repository shows the copy is where people trip | Phase 4 |
 | Q3 | Do the extensions take numbers from protobuf's global extension registry, which asks a public project not to use 50000 to 99999? | Yes: request them, by a pull request to protocolbuffers/protobuf's `docs/options.md`, before v0.1.0 | Phase 5 |
 
 ## Phase 0: bootstrap
@@ -170,7 +175,7 @@ coverage, both mutation passes and the map are as Phase 2 left them.
 2. The command's doc, which `go doc` and pkg.go.dev show.
 3. `docs/DESIGN.md`: the forms and the rules, from grpcproc's "Contracts
    as services", and why a service and not a `oneof`.
-4. Settle Q2: how an application's build finds the options.
+4. Settle Q2: how an application's build finds the options (D15).
 
 Done when: the README's program builds against the generated code and
 prints what it says, and each claim of the README, the command's doc and
@@ -190,5 +195,5 @@ v0.1.0 is tagged when:
 A repository of its own, a small project on protoc-gen-braid, proc and
 actor that someone trying braid out can clone and run: contracts in
 proto, generated with `buf generate`, actors under a supervisor, two
-nodes. It is begun once Phase 4 is done, and what it finds hard feeds Q2
-if it is still open.
+nodes. It is begun once Phase 4 is done, and what it finds hard about
+the options' copy reopens D15.
