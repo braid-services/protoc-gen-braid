@@ -83,7 +83,7 @@ The gate, as CI runs it. Run it before committing:
 
 ```sh
 test -z "$(gofmt -l .)" && go vet ./... && golangci-lint run ./... \
-  && go test -race -count=1 ./...
+  && scripts/invariants.sh && go test -race -count=1 ./...
 ```
 
 Then coverage of the generator, which must stay at 100%: the check lists
@@ -132,6 +132,38 @@ message is dispatched by its type; two rpcs of one Go name; a `go_name`
 that is not an exported identifier; a generated identifier the file
 declares already; a process with both a name and a prefix, and two
 processes of one file under one name.
+
+## Testing strategy
+
+- **`docs/INVARIANTS.md` is what the plugin promises**, a section each,
+  with the code that keeps it and the tests that fail when it is broken on
+  purpose, which carry `// Guards I07.` above their func;
+  `scripts/invariants.sh` fails CI when an invariant has no guard. A break
+  regenerates the test protos' code (`buf generate`), as a change is
+  committed, so what fails is what checks the code's meaning, not
+  `TestGenerate`'s comparison with the committed file.
+- **Two levels.** `internal/protocgen`'s tests hand the plugin the test
+  image, edited per case, and check what it writes or refuses;
+  `testpb/actor_test.go` runs what it wrote, under a supervisor on
+  `proctest` nodes in a `testing/synctest` bubble.
+- **Coverage of the generator is at 100% and CI fails below it.**
+- **Mutation testing checks that a test fails when the generator
+  changes**, which coverage cannot. Weekly (`mutation.yml`), over
+  `internal/protocgen`, in proc's two passes: gremlins flips arithmetic,
+  comparisons and `++`/`--`; `scripts/mutate.sh` runs go-mutesting's
+  mutants that turn a statement into a no-op, empty a branch, or weaken a
+  condition (the script's header lists them). Each job fails on a mutant
+  that lives unmarked. A survivor gets a test that kills it, or its code is
+  deleted, or, when nothing observable changes, it is marked equivalent:
+  for gremlins `//nomutant:<type> <reason>` on its line, for the script its
+  key and why in `testdata/mutation/equivalent.txt`. Both run locally as
+  the workflow runs them:
+
+```sh
+ALLOW=testdata/mutation/equivalent.txt scripts/mutate.sh . "$TMPDIR/mutation"
+go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.7.0 unleash --exclude-files '/' \
+  --timeout-min 60s --threshold-efficacy 100 ./internal/protocgen
+```
 
 ## Conventions
 

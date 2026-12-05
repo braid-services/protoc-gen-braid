@@ -14,14 +14,15 @@ deleted; git keeps it.
 
 ## Status
 
-Phase 1 is done (2026-12-05), Phase 0 but for its last steps: the
-repository exists locally, with this plan, `CLAUDE.md` and CI, but is not
-on GitHub yet, and braid.services does not serve its path (steps 1 and 6).
-The import brought v0.17.0's three tests, their cases for topics and
-`After` replaced by cases for what D7 and D8 changed; coverage of the
-generator is 100.0%, and CI holds it there. Q1 is settled (D11): the
-plugin writes `Run<S>` and `<S>Child`, over actor's new `Serve`, and a test
-runs them under a supervisor. Phase 2 is next.
+Phases 0, 1 and 2 are done (2026-12-05). The repository is on GitHub and
+braid.services serves its path. The import brought v0.17.0's three tests,
+their cases for topics and `After` replaced by cases for what D7 and D8
+changed. Q1 is settled (D11): the plugin writes `Run<S>` and `<S>Child`,
+over actor's new `Serve`, and a test runs them under a supervisor; D12
+makes a handler's lifecycle methods part of its interface. The safety
+net: `docs/INVARIANTS.md` maps fifteen invariants to their guards,
+coverage of the generator is 100% and CI holds it there, and both
+mutation passes leave no survivor. Phase 3 is next.
 
 ## Decisions
 

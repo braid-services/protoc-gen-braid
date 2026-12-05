@@ -80,7 +80,8 @@ func until(t *testing.T, what string, cond func() bool) {
 
 // The generated code runs: each service's handler under a supervisor, as
 // its Child builds it, called and sent to through its address from
-// another node.
+// another node; and Unimplemented's, which answers a call ErrType.
+// Guards I07, I08, I10, I12.
 func TestRunUnderASupervisor(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := proctest.New(t, "a", "b")
@@ -91,6 +92,7 @@ func TestRunUnderASupervisor(t *testing.T) {
 		if _, err := actor.Supervise(a, actor.Spec{Children: []actor.ChildSpec{
 			testpb.EchoChild(func() *echo { return &echo{starts: starts, ends: ends} }),
 			testpb.RoomChild("lobby", func() room { return room{} }),
+			testpb.RoomChild("idle", func() testpb.UnimplementedRoomHandler { return testpb.UnimplementedRoomHandler{} }),
 			testpb.SinkChild("sink", func() sink { return sink{flushed: flushed} }),
 		}}); err != nil {
 			t.Fatal(err)
@@ -135,6 +137,9 @@ func TestRunUnderASupervisor(t *testing.T) {
 
 		if r, err := testpb.RoomAt("a", "lobby").Bounce(ctx, b, &testpb.Ping{N: 1}); err != nil || r.GetN() != 2 {
 			t.Fatalf("Bounce: %v %v", r, err)
+		}
+		if _, err := testpb.RoomAt("a", "idle").Bounce(ctx, b, &testpb.Ping{}); !errors.Is(err, proc.ErrType) {
+			t.Fatalf("Bounce to Unimplemented: %v, want ErrType", err)
 		}
 		if err := testpb.SinkAddrOf(proc.Name{Node: "a", Name: "sink"}).Flush(ctx, b); err != nil {
 			t.Fatal(err)
