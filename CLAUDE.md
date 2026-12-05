@@ -120,7 +120,7 @@ does nothing in the lifecycle methods, for a handler to embed by value.
 not compile. A request with no fields is left out of the signatures. A
 call of a type the service has no call for is answered `proc.ErrType`; a
 send of one is logged and dropped. `RunS(h)` runs a handler as an actor,
-through `actor.Serve` with those two functions; `SChild` is a
+through `actor.Serve` with `HandleSCall` and `HandleSMessage`; `SChild` is a
 supervisor's child registered as the process's name, `SChild(newHandler)`,
 `SChild(id, newHandler)` or `SChild(name, newHandler)` as the process has a
 name, a prefix or neither, building its handler afresh at every start.
