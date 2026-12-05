@@ -20,9 +20,11 @@ and writes its file. `proto/braid/v1/options.proto` is the options a
 contract sets, `braid.v1.process` on a service and `braid.v1.send` on an
 rpc. `internal/protocgen/testpb` holds the test protos and the Go
 generated from them, the plugin's output among it, which compiles against
-the proc `go.mod` requires; `internal/protocgen/testdata/image.txtpb` is
-their descriptors, comments included, as `buf build` writes them, which
-the tests hand the plugin as protoc would.
+the proc and actor `go.mod` requires, and `actor_test.go`, which runs that
+output under a supervisor on `proctest` nodes;
+`internal/protocgen/testdata/image.txtpb` is their descriptors, comments
+included, as `buf build` writes them, which the tests hand the plugin as
+protoc would.
 
 ## Working rules
 
@@ -34,10 +36,11 @@ the tests hand the plugin as protoc would.
 - **Never reimplement the standard library.** No hand-rolled `max`/`min`,
   `slices.Contains`, `slices.SortFunc`, `maps.Keys`, `cmp.Or`, `errors.Join`,
   `sync.OnceValue`. If a builtin or stdlib function does it, call it.
-- **Dependencies are the standard library, protobuf and
-  braid.services/proc** (D4), proc being the API the generated code is
-  written against. What generated code needs of proc is changed in proc, in
-  github.com/braid-services/proc, not worked around here.
+- **Dependencies are the standard library, protobuf, braid.services/proc
+  and braid.services/actor** (D4), the APIs the generated code is written
+  against. What generated code needs of them is changed in them, in
+  github.com/braid-services/proc and github.com/braid-services/actor, not
+  worked around here.
 - **Names on the wire say `braid`** (D5): the options are `braid.v1`, a
   generated file is `<file>_braid.pb.go`.
 - **Comments are short.** State what the code does or which invariant it
@@ -91,9 +94,9 @@ go test -count=1 -coverprofile=coverage.out -coverpkg=./internal/protocgen ./int
   && awk 'NR > 1 && $2 > 0 { runs[$1] += $NF } END { for (b in runs) if (runs[b] == 0) print b }' coverage.out
 ```
 
-To work on the plugin and proc together, a `go.work` (ignored by git) in
-this directory with `use . ../proc` builds against the proc checkout beside
-it.
+To work on the plugin with proc or actor, a `go.work` (ignored by git) in
+this directory with `use . ../proc ../actor` builds against the checkouts
+beside it.
 
 ## Architecture
 
@@ -113,7 +116,12 @@ actor's `HandleCall` and `HandleMessage`; and `UnimplementedSHandler`,
 which answers `proc.ErrType` to every call and logs and drops every send.
 A request with no fields is left out of the signatures. A call of a type
 the service has no call for is answered `proc.ErrType`; a send of one is
-logged and dropped.
+logged and dropped. `RunS(h)` runs a handler as an actor, through
+`actor.Serve` with those two functions, which finds the handler's own
+`Init`, `Terminate`, `HandleDown` and `HandleExited`; `SChild` is a
+supervisor's child registered as the process's name, `SChild(newHandler)`,
+`SChild(id, newHandler)` or `SChild(name, newHandler)` as the process has a
+name, a prefix or neither, building its handler afresh at every start.
 
 **Refused, with the rpc or service named.** Streaming; a send that returns
 anything but `Empty`; an rpc named as a method of `proc.Addr` or of an

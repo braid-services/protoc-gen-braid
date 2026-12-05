@@ -106,6 +106,10 @@ func TestGenerate(t *testing.T) {
 		"switch m.Body.(type) {\n\tcase *Clear:\n\t\treturn s.Flush(p, m)",
 		"func (UnimplementedEchoHandler) Ping(*proc.Process[proto.Message], proc.Msg[proto.Message], *Ping) (*Pong, error)",
 		"// Ping is answered with a Pong of the same n. The message's name is the\n// rpc's, so it is qualified.\nfunc (c EchoAddr) Ping(",
+		"func RunEcho(h EchoHandler) func(*proc.Process[proto.Message]) error {\n\treturn actor.Serve(h, HandleEchoCall, HandleEchoMessage)",
+		"func EchoChild[H EchoHandler](newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {\n\treturn actor.ChildFunc(EchoProcess, ",
+		"func RoomChild[H RoomHandler](id string, newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {\n\treturn actor.ChildFunc(RoomProcess(id), ",
+		"func SinkChild[H SinkHandler](name string, newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {\n\treturn actor.ChildFunc(name, ",
 	} {
 		if !strings.Contains(code, want) {
 			t.Errorf("missing %q", want)
@@ -168,6 +172,9 @@ func TestGenerateRefuses(t *testing.T) {
 		{func(f *descriptorpb.FileDescriptorProto) {
 			f.MessageType = append(f.MessageType, &descriptorpb.DescriptorProto{Name: new("EchoHandler")})
 		}, "Echo: it would generate EchoHandler, which message braid.protocgen.test.v1.EchoHandler is named already"},
+		{func(f *descriptorpb.FileDescriptorProto) {
+			f.MessageType = append(f.MessageType, &descriptorpb.DescriptorProto{Name: new("RunSink")})
+		}, "Sink: it would generate RunSink, which message braid.protocgen.test.v1.RunSink is named already"},
 		{func(f *descriptorpb.FileDescriptorProto) {
 			proto.SetExtension(f.Service[1].Options, braidv1.E_Process, &braidv1.ProcessOptions{Prefix: "room:", GoName: "room"})
 		}, "RoomProcess: go_name \"room\" is not an exported Go identifier"},

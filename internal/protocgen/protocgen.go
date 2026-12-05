@@ -26,6 +26,7 @@ const Suffix = "_braid.pb.go"
 
 const (
 	procPkg    = protogen.GoImportPath("braid.services/proc")
+	actorPkg   = protogen.GoImportPath("braid.services/actor")
 	contextPkg = protogen.GoImportPath("context")
 	protoPkg   = protogen.GoImportPath("google.golang.org/protobuf/proto")
 )
@@ -196,7 +197,7 @@ func check(s *protogen.Service) (*service, error) {
 // idents are the identifiers the service's code declares in its package.
 func (svc *service) idents() []string {
 	name := svc.name
-	out := []string{name + "Addr", name + "AddrOf", name + "Handler", "Handle" + name + "Call", "Handle" + name + "Message", "Unimplemented" + name + "Handler"}
+	out := []string{name + "Addr", name + "AddrOf", name + "Handler", "Handle" + name + "Call", "Handle" + name + "Message", "Unimplemented" + name + "Handler", "Run" + name, name + "Child"}
 	if svc.fixed != "" || svc.prefix != "" {
 		out = append(out, name+"Process", name+"At", name+"Global")
 	}
@@ -292,8 +293,9 @@ func generateService(g *protogen.GeneratedFile, svc *service) {
 	// The handler, its dispatch, and the implementation of nothing.
 	g.P("// ", server, " is what a process of the ", name, " service does with what it is")
 	g.P("// sent: a method per call, whose result is the reply, as actor.CallHandler's")
-	g.P("// is, and one per send. Handle", name, "Call and Handle", name, "Message dispatch to it;")
-	g.P("// Unimplemented", server, " answers for the methods an implementation leaves out.")
+	g.P("// is, and one per send. Run", name, " and ", name, "Child run it as an actor, and")
+	g.P("// Handle", name, "Call and Handle", name, "Message dispatch to it; Unimplemented", server)
+	g.P("// answers for the methods an implementation leaves out.")
 	g.P("type ", server, " interface {")
 	for _, r := range svc.rpcs {
 		g.P(r.m.GoName, "(p *", id.process, ", m ", id.msg, handlerReq(g, r, true), ") ", handlerResult(g, r))
@@ -334,6 +336,40 @@ func generateService(g *protogen.GeneratedFile, svc *service) {
 		g.P("}")
 		g.P()
 	}
+
+	// The actor, and a supervisor's child of it.
+	fn := "func(*" + id.process + ") error"
+	g.P("// Run", name, " runs h as an actor of the ", name, " service, for Node.Spawn,")
+	g.P("// Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's")
+	g.P("// methods for them, and h's Init, Terminate, HandleDown and HandleExited,")
+	g.P("// if it has them, run as under actor.Run.")
+	g.P("func Run", name, "(h ", server, ") ", fn, " {")
+	g.P("return ", g.QualifiedGoIdent(actorPkg.Ident("Serve")), "(h, Handle", name, "Call, Handle", name, "Message)")
+	g.P("}")
+	g.P()
+	spec, opts := g.QualifiedGoIdent(actorPkg.Ident("ChildSpec")), "opts ..."+g.QualifiedGoIdent(procPkg.Ident("SpawnOption"))
+	var param, registered string
+	switch {
+	case svc.fixed != "":
+		g.P("// ", name, "Child is a supervisor's child of the ", name, " service, registered as")
+		g.P("// ", name, "Process, that runs a handler newHandler builds afresh at every start.")
+		registered = name + "Process"
+	case svc.prefix != "":
+		g.P("// ", name, "Child is a supervisor's child of the ", name, " service for id, registered")
+		g.P("// as ", name, "Process(id), that runs a handler newHandler builds afresh at every start.")
+		param, registered = "id string, ", name+"Process(id)"
+	default:
+		g.P("// ", name, "Child is a supervisor's child of the ", name, " service, registered as name,")
+		g.P("// or anonymous for \"\", that runs a handler newHandler builds afresh at every start.")
+		param, registered = "name string, ", "name"
+	}
+	g.P("// opts are as for actor.ChildFunc.")
+	g.P("func ", name, "Child[H ", server, "](", param, "newHandler func() H, ", opts, ") ", spec, " {")
+	g.P("return ", g.QualifiedGoIdent(actorPkg.Ident("ChildFunc")), "(", registered, ", func(p *", id.process, ") error {")
+	g.P("return Run", name, "(newHandler())(p)")
+	g.P("}, opts...)")
+	g.P("}")
+	g.P()
 }
 
 // handlerReq is the request parameter of a handler method, named req or

@@ -1,3 +1,5 @@
+braid.services/actor v0.0.0-20261205045500-a2fc181605c8 h1:yPDGOu0aT2gQ+O9cO+57ZhOt/ytNTrXo08BuLAVPdW4=
+braid.services/actor v0.0.0-20261205045500-a2fc181605c8/go.mod h1:gCnDhr8Ro2KouRXWE4Yik5MEp/qo0wqpp9AF2JWv2K8=
 braid.services/proc v0.0.0-20261204210121-148824fc3c1e h1:5fJVG0hpVzrwYhD+5+AutP/5rBLhQjlf7jFxnVv0ozQ=
 braid.services/proc v0.0.0-20261204210121-148824fc3c1e/go.mod h1:obPxtAm5dQwC0JWLKAbhBnnK0596ed+XrTBn/NrRjhs=
 github.com/golang/protobuf v1.5.4 h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=

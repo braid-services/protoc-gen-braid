@@ -4,6 +4,7 @@
 package testpb
 
 import (
+	actor "braid.services/actor"
 	proc "braid.services/proc"
 	context "context"
 	proto "google.golang.org/protobuf/proto"
@@ -55,8 +56,9 @@ func (c EchoAddr) Clear(ctx context.Context, from proc.Caller) error {
 
 // EchoHandler is what a process of the Echo service does with what it is
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
-// is, and one per send. HandleEchoCall and HandleEchoMessage dispatch to it;
-// UnimplementedEchoHandler answers for the methods an implementation leaves out.
+// is, and one per send. RunEcho and EchoChild run it as an actor, and
+// HandleEchoCall and HandleEchoMessage dispatch to it; UnimplementedEchoHandler
+// answers for the methods an implementation leaves out.
 type EchoHandler interface {
 	Ping(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Ping) (*Pong, error)
 	Count(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (*Pong, error)
@@ -114,6 +116,23 @@ func (UnimplementedEchoHandler) Clear(p *proc.Process[proto.Message], m proc.Msg
 	return nil
 }
 
+// RunEcho runs h as an actor of the Echo service, for Node.Spawn,
+// Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's
+// methods for them, and h's Init, Terminate, HandleDown and HandleExited,
+// if it has them, run as under actor.Run.
+func RunEcho(h EchoHandler) func(*proc.Process[proto.Message]) error {
+	return actor.Serve(h, HandleEchoCall, HandleEchoMessage)
+}
+
+// EchoChild is a supervisor's child of the Echo service, registered as
+// EchoProcess, that runs a handler newHandler builds afresh at every start.
+// opts are as for actor.ChildFunc.
+func EchoChild[H EchoHandler](newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {
+	return actor.ChildFunc(EchoProcess, func(p *proc.Process[proto.Message]) error {
+		return RunEcho(newHandler())(p)
+	}, opts...)
+}
+
 // RoomProcess is the name the process of the Room service for id is registered under on its node.
 func RoomProcess(id string) string { return "room:" + id }
 
@@ -145,8 +164,9 @@ func (c RoomAddr) Bounce(ctx context.Context, from proc.Caller, req *Ping) (*Pon
 
 // RoomHandler is what a process of the Room service does with what it is
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
-// is, and one per send. HandleRoomCall and HandleRoomMessage dispatch to it;
-// UnimplementedRoomHandler answers for the methods an implementation leaves out.
+// is, and one per send. RunRoom and RoomChild run it as an actor, and
+// HandleRoomCall and HandleRoomMessage dispatch to it; UnimplementedRoomHandler
+// answers for the methods an implementation leaves out.
 type RoomHandler interface {
 	Bounce(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Ping) (*Pong, error)
 }
@@ -179,6 +199,23 @@ func (UnimplementedRoomHandler) Bounce(*proc.Process[proto.Message], proc.Msg[pr
 	return nil, proc.ErrType
 }
 
+// RunRoom runs h as an actor of the Room service, for Node.Spawn,
+// Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's
+// methods for them, and h's Init, Terminate, HandleDown and HandleExited,
+// if it has them, run as under actor.Run.
+func RunRoom(h RoomHandler) func(*proc.Process[proto.Message]) error {
+	return actor.Serve(h, HandleRoomCall, HandleRoomMessage)
+}
+
+// RoomChild is a supervisor's child of the Room service for id, registered
+// as RoomProcess(id), that runs a handler newHandler builds afresh at every start.
+// opts are as for actor.ChildFunc.
+func RoomChild[H RoomHandler](id string, newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {
+	return actor.ChildFunc(RoomProcess(id), func(p *proc.Process[proto.Message]) error {
+		return RunRoom(newHandler())(p)
+	}, opts...)
+}
+
 // SinkAddr addresses a process of the Sink service; its methods are its rpcs.
 //
 // Sink takes a Clear and nothing else: a process with no name and no
@@ -198,8 +235,9 @@ func (c SinkAddr) Flush(ctx context.Context, from proc.Caller) error {
 
 // SinkHandler is what a process of the Sink service does with what it is
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
-// is, and one per send. HandleSinkCall and HandleSinkMessage dispatch to it;
-// UnimplementedSinkHandler answers for the methods an implementation leaves out.
+// is, and one per send. RunSink and SinkChild run it as an actor, and
+// HandleSinkCall and HandleSinkMessage dispatch to it; UnimplementedSinkHandler
+// answers for the methods an implementation leaves out.
 type SinkHandler interface {
 	Flush(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error
 }
@@ -231,4 +269,21 @@ type UnimplementedSinkHandler struct{}
 func (UnimplementedSinkHandler) Flush(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
 	p.Log().Warn("sink: dropped Flush, which is not implemented", "from", m.From)
 	return nil
+}
+
+// RunSink runs h as an actor of the Sink service, for Node.Spawn,
+// Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's
+// methods for them, and h's Init, Terminate, HandleDown and HandleExited,
+// if it has them, run as under actor.Run.
+func RunSink(h SinkHandler) func(*proc.Process[proto.Message]) error {
+	return actor.Serve(h, HandleSinkCall, HandleSinkMessage)
+}
+
+// SinkChild is a supervisor's child of the Sink service, registered as name,
+// or anonymous for "", that runs a handler newHandler builds afresh at every start.
+// opts are as for actor.ChildFunc.
+func SinkChild[H SinkHandler](name string, newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {
+	return actor.ChildFunc(name, func(p *proc.Process[proto.Message]) error {
+		return RunSink(newHandler())(p)
+	}, opts...)
 }

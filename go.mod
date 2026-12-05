@@ -3,6 +3,7 @@ module braid.services/protoc-gen-braid
 go 1.27.1
 
 require (
+	braid.services/actor v0.0.0-20261205045500-a2fc181605c8
 	braid.services/proc v0.0.0-20261204210121-148824fc3c1e
 	google.golang.org/protobuf v1.36.12
 )
