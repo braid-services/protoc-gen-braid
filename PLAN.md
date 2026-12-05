@@ -192,8 +192,10 @@ v0.1.0 is tagged when:
 
 ## After: the example repository
 
-A repository of its own, a small project on protoc-gen-braid, proc and
-actor that someone trying braid out can clone and run: contracts in
-proto, generated with `buf generate`, actors under a supervisor, two
-nodes. It is begun once Phase 4 is done, and what it finds hard about
-the options' copy reopens D15.
+github.com/braid-services/example (2026-12-05): the front page's counter,
+its contract in proto, generated with `buf generate`, an actor under a
+supervisor on one node, called over gRPC from another behind an HTTP
+front. It installs proc, actor and the plugin through braid.services and
+the Go proxy, as an application does, and copies the options as D15
+says; its CI tries the latest of all three weekly. What it finds hard
+about the options' copy reopens D15; at v0.1.0 it moves to the tags.
