@@ -36,6 +36,9 @@ next, after proc's and actor's v0.1.0.
 
 ## Decisions
 
+proc's decisions cited here (D5, D19) are in its `PLAN.md`, which its
+v0.1.0 deleted: read it at proc's `c0f9da2`.
+
 | # | Decision | Consequence |
 |---|---|---|
 | D1 | Module `braid.services/protoc-gen-braid`; its root package is the command, over the generator in `internal/protocgen`. The repository is github.com/braid-services/protoc-gen-braid, and braid.services serves the import path | `go install braid.services/protoc-gen-braid@<v>` and `go get -tool braid.services/protoc-gen-braid` install a binary of the name protoc and buf look for. The site's `src/modules.ts` lists the module, as a prerelease until v0.1.0, and `src/content/strands.ts` no longer does |
