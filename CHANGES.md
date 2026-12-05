@@ -4,7 +4,7 @@ Each release says what broke and how to move, what was added, and what was
 fixed. A change to the code the plugin writes is a change to an
 application's API, and says so.
 
-## v0.1.0 (unreleased)
+## v0.1.0 (2026-12-05)
 
 The first release of `braid.services/protoc-gen-braid`: a protoc plugin
 that writes, from a protobuf service marked as a process's contract, the
@@ -27,47 +27,71 @@ go get -tool braid.services/protoc-gen-braid@v0.1.0
 The plugin is `protoc-gen-grpcproc` at v0.17.0, moved onto proc and
 actor. To move:
 
+- The generated code is written over braid.services/proc and
+  braid.services/actor: a handler's methods take `*proc.Process`,
+  `proc.Msg` and `proc.Caller` in place of grpcproc's. Move the
+  application to them first, as
+  [proc's notes](https://github.com/braid-services/proc/blob/v0.1.0/CHANGES.md)
+  and
+  [actor's](https://github.com/braid-services/actor/blob/v0.1.0/CHANGES.md)
+  say.
 - Install `braid.services/protoc-gen-braid` in place of
-  `github.com/floatdrop/grpcproc/cmd/protoc-gen-grpcproc`, and in
+  `github.com/floatdrop/grpcproc/cmd/protoc-gen-grpcproc` (`go get -tool
+  github.com/floatdrop/grpcproc/cmd/protoc-gen-grpcproc@none` removes the
+  old one), and in
   `buf.gen.yaml` run `["go", "tool", "protoc-gen-braid"]`. It writes
   `<name>_braid.pb.go`: delete the `_grpcproc.pb.go` files.
 - The options are `braid/v1/options.proto`'s: `(braid.v1.process)` and
   `(braid.v1.send)`, in place of `grpcproc.v1`'s, their fields as they
   were. Copy the file in place of `grpcproc/v1/options.proto` as the
-  README says, into a buf module the generation leaves out. Their numbers are 51101, not 51001, so a proto still marked with
-  the old options gets nothing.
-- Topics are not generated (D7): the `(grpcproc.v1.topic)` option is gone
-  until pubsub moves to braid. Drop the rpc, and name the topic by hand.
+  README says, into a buf module the generation leaves out. Their numbers
+  are 51101, not 51001, so a proto still marked with the old options gets
+  nothing.
+- Topics are not generated: the `(grpcproc.v1.topic)` option is gone
+  until pubsub moves to braid, and braid has no pubsub yet. A contract
+  with topics stays on grpcproc, or drops them for sends the application
+  fans out itself.
 - A send's `<Rpc>After` is gone, with the process timer proc no longer
-  has (D8): `t := time.AfterFunc(d, func() { _ = addr.Note(ctx, p, req) })`,
-  and `defer t.Stop()` in the process function.
+  has: `t := time.AfterFunc(d, func() { _ = addr.Note(ctx, p, req) })`,
+  with `t` kept on the handler and stopped in its `Terminate`, so that it
+  stops when the process ends, not when the method that set it returns.
 - `Handle<S>Call` and `Handle<S>Message` are unexported: run a handler
-  with `Run<S>(h)`, or `<S>Child(newHandler)` under a supervisor, in place
+  with `Run<S>(h)`, or `<S>Child` under a supervisor (`<S>Child(newHandler)`
+  for a process with a name, `(id, newHandler)` with a prefix,
+  `(name, newHandler)` with neither), in place
   of an actor whose `HandleCall` and `HandleMessage` hand to them. A
   message the process takes other than through its address is declared
   as a send of the contract.
 - `<S>Handler` embeds actor's `Initializer`, `Terminator`, `DownHandler`
-  and `ExitedHandler` (D12): an implementation embeds
-  `Unimplemented<S>Handler`, by value, or writes all four.
+  and `ExitedHandler`: an implementation embeds
+  `Unimplemented<S>Handler`, by value, or writes all four. One that embeds
+  a nil `*Unimplemented<S>Handler`, harmless at v0.17.0 while it
+  implemented every rpc, compiles and panics in `Init` at every start.
+- `Run<S>` and `<S>Child` are new names in the Go package: an identifier
+  of the package already so named is refused, and is renamed, or the
+  service given a `go_name`.
 - An rpc may be named `HandleCall`, `HandleMessage`, `CallLink` or
-  `CallMonitor`, which no longer collide with anything.
+  `CallMonitor`, or `<Send>After` beside a send, which no longer collide
+  with anything.
 
 ### Added
 
 - `Run<S>(h)`, which runs a handler as an actor through actor's `Serve`,
   its `Init`, `Terminate`, `HandleDown` and `HandleExited` included, and
-  `<S>Child`, a supervisor's child registered under the process's name
-  that builds its handler afresh at every start.
+  `<S>Child`, a supervisor's child registered under the name the process
+  is addressed by, that builds its handler afresh at every start.
+- `Unimplemented<S>Handler`'s `Init`, `Terminate`, `HandleDown` and
+  `HandleExited`, which do what an actor without them does.
 
 ### Fixed
 
-What v0.17.0 let through, all of it generated code that did not compile
-or addressed the wrong process:
+What v0.17.0 let through, generated code that did not compile or
+addressed the wrong process, and what it refused that is fine:
 
 - Names were checked against one proto file: two files of one Go package
   could declare one identifier, or two of their processes register under
-  one name. The Go package is checked now, its files only imported
-  included.
+  one name. The package's files in the request are checked now, those
+  only imported included (`docs/DESIGN.md`, The checks).
 - A process's name under another's prefix (`room:lobby` beside `room:`),
   and a prefix beginning another, registered under names both address.
 - A generated identifier could be an enum value's Go name (`Room_Addr` of
@@ -77,3 +101,5 @@ or addressed the wrong process:
   `m`) hid a package of that name a request or reply is declared in, which
   its body then could not name.
 - A process with no rpcs imported `context`, which nothing used.
+- A proto3 `optional` field was taken for a oneof's, so its wrapper's Go
+  name, which protoc-gen-go does not write, was refused as declared.

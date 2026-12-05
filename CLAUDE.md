@@ -4,15 +4,12 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 
 `braid.services/protoc-gen-braid` is a protoc plugin: from a protobuf
 service marked as a process's contract, it writes the Go of the process's
-typed address, a handler interface with a method per rpc, and the dispatch
-from a message to it, over braid.services/proc.
+typed address, a handler interface with a method per rpc, and the actor
+and supervisor's child that run a handler, over braid.services/proc and
+braid.services/actor.
 
-The code is moving here from floatdrop/grpcproc v0.17.0's
-`protoc-gen-grpcproc`, which is frozen: nothing is fixed there.
-[`PLAN.md`](PLAN.md) is the plan. Its decisions are settled; its phases say
-what comes next and when each is done. Read it before starting work, and
-keep it current: an open question that is settled moves into the decisions
-table, and a phase's step that changes is changed there first.
+The code came from floatdrop/grpcproc v0.17.0's `protoc-gen-grpcproc`,
+which is frozen: nothing is fixed there.
 
 The layout: `main.go` is the command, `protogen.Options{}.Run` over
 `internal/protocgen`, which checks each service marked `braid.v1.process`
@@ -39,11 +36,11 @@ README's setup in a new module, as CI does.
   `slices.Contains`, `slices.SortFunc`, `maps.Keys`, `cmp.Or`, `errors.Join`,
   `sync.OnceValue`. If a builtin or stdlib function does it, call it.
 - **Dependencies are the standard library, protobuf, braid.services/proc
-  and braid.services/actor** (D4), the APIs the generated code is written
+  and braid.services/actor**, the APIs the generated code is written
   against. What generated code needs of them is changed in them, in
   github.com/braid-services/proc and github.com/braid-services/actor, not
   worked around here.
-- **Names on the wire say `braid`** (D5): the options are `braid.v1`, a
+- **Names on the wire say `braid`**: the options are `braid.v1`, a
   generated file is `<file>_braid.pb.go`.
 - **Comments are short.** State what the code does or which invariant it
   carries, in one line where possible. Do not narrate the change, justify the
@@ -124,7 +121,7 @@ and `UnimplementedSHandler`,
 which answers `proc.ErrType` to every call, logs and drops every send, and
 does nothing in the lifecycle methods, for a handler to embed by value.
 `SHandler` embeds actor's `Initializer`, `Terminator`, `DownHandler` and
-`ExitedHandler` (D12), so a lifecycle method of the wrong signature does
+`ExitedHandler`, so a lifecycle method of the wrong signature does
 not compile. A request with no fields is left out of the signatures. A
 call of a type the service has no call for is answered `proc.ErrType`; a
 send of one is logged and dropped. `RunS(h)` runs a handler as an actor,

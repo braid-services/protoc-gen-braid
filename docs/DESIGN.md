@@ -84,7 +84,7 @@ get wrong. For a service `S` marked `braid.v1.process`:
   registers it cannot disagree (I10).
 - **`SHandler`**, the process's side: a method per rpc, its signature fixed
   by the proto, and actor's four lifecycle interfaces, so a forgotten rpc,
-  or an `Init` of another signature, is a compile error (I12, D12).
+  or an `Init` of another signature, is a compile error (I12).
 - **`UnimplementedSHandler`**, to embed: it answers `proc.ErrType` to the
   calls an implementation leaves out and logs and drops the sends, so an
   rpc added to the contract breaks no implementation; and it has the
@@ -114,9 +114,21 @@ And each option says what the service cannot:
 - **`send`**: an rpc nothing answers, which returns `google.protobuf.Empty`.
 
 What grpcproc's plugin wrote and this one does not: a send's
-`<Rpc>After`, over the process timer proc no longer has (D8), and a topic's
-address and name, until pubsub moves to braid (D7), for which number 51102
-of `MethodOptions` stays free.
+`<Rpc>After`, over the process timer proc no longer has, and a topic's
+address and name, until pubsub moves to braid, for which number 51102 of
+`MethodOptions` stays free.
+
+The options' numbers are 51101, of `ServiceOptions` for `process` and of
+`MethodOptions` for `send`, not grpcproc's 51001: protobuf-go panics at
+init on two extensions of one message under one number, so a binary may
+link grpcproc's contracts and braid's, as a bridge between an old cluster
+and a new one would. They are in the range that protobuf's global
+extension registry asks a public project not to use, and braid takes no
+number from the registry: another project's option at 51101 of either
+message cannot be linked into one binary with a contract of braid's.
+Moving to registered numbers would change `options.proto` and every
+application's copy of it, and every contract would be generated again: a
+release that changes the options.
 
 ## The checks
 
@@ -175,13 +187,13 @@ is the version the application builds with, and `buf generate` runs the
 same plugin on every machine, through `go tool`.
 
 The options are `braid/v1/options.proto`, which a contract imports, and
-whose Go, `braidv1`, is the plugin module's (D5). buf resolves an import
+whose Go, `braidv1`, is the plugin module's. buf resolves an import
 from the files of its workspace or from the Buf Schema Registry, where
 this repository does not publish, so an application copies the one file,
 which imports only `descriptor.proto`, into a directory of its own,
 `third_party`, a module of its `buf.yaml` that lint ignores and
 `buf.gen.yaml` does not name as an input, so nothing generates its Go
-twice (D15). The copy is checked against the module's in CI with `diff`,
+twice. The copy is checked against the module's in CI with `diff`,
 so an upgrade of the plugin that changes the options fails the build
 rather than generating from a stale copy. The README has the commands and
 both files, and `scripts/readme.sh` follows them in CI.

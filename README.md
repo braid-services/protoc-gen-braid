@@ -8,8 +8,8 @@ process's contract is a protobuf service, and the plugin writes its Go,
 the typed address callers use and the handler interface the process
 implements, so a process is declared in proto rather than wired by hand.
 
-It is pre-1.0 and not yet released: [PLAN.md](PLAN.md) says what comes
-before v0.1.0.
+It is pre-1.0: until 1.0 a minor release may change the generated API,
+and [CHANGES.md](CHANGES.md) says what changed and how to move.
 
 ## What it writes
 
@@ -239,5 +239,6 @@ module.
   the tests that hold it to that.
 - [CHANGES.md](CHANGES.md): what each release changed, and how to move
   from floatdrop/grpcproc's `protoc-gen-grpcproc`.
+- [RELEASING.md](RELEASING.md): how a release is made.
 
 MIT licensed.
