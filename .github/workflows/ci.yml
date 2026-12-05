@@ -44,8 +44,11 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
+      # The test image's source spans depend on buf's version, so it is
+      # pinned, as CLAUDE.md's command for the image is.
       - uses: bufbuild/buf-action@v1
         with:
+          version: 1.76.0
           setup_only: true
       # The version that wrote the committed files, so a new release is not
       # a diff.

@@ -65,11 +65,13 @@ go test -race -count=1 -run '^TestGenerateRefuses$' ./internal/protocgen  # one 
 go vet ./... && golangci-lint run ./...              # lint (config in .golangci.yml)
 test -z "$(gofmt -l .)"                              # formatting gate
 buf lint && buf generate                             # after editing a .proto or the generator
-buf build --as-file-descriptor-set --exclude-imports --path internal/protocgen/testpb -o internal/protocgen/testdata/image.txtpb  # after editing the test protos
+go run github.com/bufbuild/buf/cmd/buf@v1.76.0 build --as-file-descriptor-set --exclude-imports --path internal/protocgen/testpb -o internal/protocgen/testdata/image.txtpb  # after editing the test protos
 ```
 
 `buf generate` needs `protoc-gen-go` v1.36.12, the version CI regenerates
-with, and runs this checkout's plugin with `go run .`. The plugin reads the
+with, and runs this checkout's plugin with `go run .`. The test image is
+built with buf v1.76.0, which CI pins: another version may record the
+options' source spans differently. The plugin reads the
 options through `proto/braid/v1/options.pb.go`, so after editing
 `options.proto` run `buf generate` twice: the first run rewrites that file
 while the plugin may be built from the old one.

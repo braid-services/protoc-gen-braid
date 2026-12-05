@@ -471,8 +471,8 @@ file: {
       path: 3
       path: 51101
       span: 36
-      span: 9
-      span: 44
+      span: 2
+      span: 45
     }
     location: {
       path: 6
@@ -718,9 +718,9 @@ file: {
       path: 3
       path: 51101
       span: 53
-      span: 9
+      span: 2
       span: 56
-      span: 3
+      span: 4
     }
     location: {
       path: 6
@@ -1002,8 +1002,8 @@ file: {
       path: 3
       path: 51101
       span: 78
-      span: 9
-      span: 32
+      span: 2
+      span: 33
     }
     location: {
       path: 6
