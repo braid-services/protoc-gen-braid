@@ -59,6 +59,10 @@ case $install in
 esac
 
 sh -eu -c "$copy"
+# A copy from the module cache is read-only, as the cache is: the copy runs
+# again over one, as an upgrade does.
+chmod a-w third_party/braid/v1/options.proto
+sh -eu -c "$copy"
 mkdir -p proto/echo/v1
 block proto 'syntax = "proto3";' >proto/echo/v1/echo.proto
 block yaml '# buf.yaml' >buf.yaml

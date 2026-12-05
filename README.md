@@ -99,7 +99,7 @@ finds it, and leaves it out of its own generation:
 
 ```sh
 mkdir -p third_party/braid/v1
-cp "$(go list -m -f '{{.Dir}}' braid.services/protoc-gen-braid)/proto/braid/v1/options.proto" third_party/braid/v1/
+cp -f "$(go list -m -f '{{.Dir}}' braid.services/protoc-gen-braid)/proto/braid/v1/options.proto" third_party/braid/v1/
 ```
 
 ```yaml
