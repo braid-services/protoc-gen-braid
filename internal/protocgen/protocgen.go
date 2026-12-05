@@ -33,6 +33,10 @@ const (
 
 const emptyMessage protoreflect.FullName = "google.protobuf.Empty"
 
+// lifecycle are the actor's interfaces a handler interface embeds, whose
+// methods Unimplemented<S>Handler has.
+var lifecycle = []string{"Initializer", "Terminator", "DownHandler", "ExitedHandler"}
+
 // reserved are the names an rpc may not have: proc.Addr's methods, which a
 // generated address method would shadow, and the actor's lifecycle
 // methods, which a handler method would collide with on the actor.
@@ -293,12 +297,17 @@ func generateService(g *protogen.GeneratedFile, svc *service) {
 	// The handler, its dispatch, and the implementation of nothing.
 	g.P("// ", server, " is what a process of the ", name, " service does with what it is")
 	g.P("// sent: a method per call, whose result is the reply, as actor.CallHandler's")
-	g.P("// is, and one per send. Run", name, " and ", name, "Child run it as an actor, and")
-	g.P("// Handle", name, "Call and Handle", name, "Message dispatch to it; Unimplemented", server)
-	g.P("// answers for the methods an implementation leaves out.")
+	g.P("// is, and one per send; and the actor's Init, Terminate, HandleDown and")
+	g.P("// HandleExited, so that one of another signature does not compile. Run", name)
+	g.P("// and ", name, "Child run it as an actor, and Handle", name, "Call and Handle", name, "Message")
+	g.P("// dispatch to it; Unimplemented", server, " answers for the methods an")
+	g.P("// implementation leaves out.")
 	g.P("type ", server, " interface {")
 	for _, r := range svc.rpcs {
 		g.P(r.m.GoName, "(p *", id.process, ", m ", id.msg, handlerReq(g, r, true), ") ", handlerResult(g, r))
+	}
+	for _, i := range lifecycle {
+		g.P(g.QualifiedGoIdent(actorPkg.Ident(i)), "[", message, "]")
 	}
 	g.P("}")
 	g.P()
@@ -320,8 +329,11 @@ func generateService(g *protogen.GeneratedFile, svc *service) {
 	g.P("return nil")
 	g.P("}")
 	g.P()
-	g.P("// Unimplemented", server, " answers proc.ErrType to every call and drops every send,")
-	g.P("// for an implementation to embed and override what it handles.")
+	g.P("// Unimplemented", server, " answers proc.ErrType to every call, drops every send,")
+	g.P("// and does nothing in Init, Terminate, HandleDown and HandleExited, as an actor")
+	g.P("// without them does: for an implementation to embed, by value, and override")
+	g.P("// what it handles. Embedded as a nil pointer, its methods panic, Init at")
+	g.P("// every start.")
 	g.P("type Unimplemented", server, " struct{}")
 	g.P()
 	for _, r := range svc.rpcs {
@@ -336,13 +348,22 @@ func generateService(g *protogen.GeneratedFile, svc *service) {
 		g.P("}")
 		g.P()
 	}
+	unimplemented := "func (Unimplemented" + server + ") "
+	g.P(unimplemented, "Init(*", id.process, ") error { return nil }")
+	g.P()
+	g.P(unimplemented, "Terminate(*", id.process, ", error) {}")
+	g.P()
+	g.P(unimplemented, "HandleDown(*", id.process, ", ", g.QualifiedGoIdent(procPkg.Ident("Down")), ") error { return nil }")
+	g.P()
+	g.P(unimplemented, "HandleExited(*", id.process, ", ", g.QualifiedGoIdent(procPkg.Ident("Exited")), ") error { return nil }")
+	g.P()
 
 	// The actor, and a supervisor's child of it.
 	fn := "func(*" + id.process + ") error"
 	g.P("// Run", name, " runs h as an actor of the ", name, " service, for Node.Spawn,")
 	g.P("// Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's")
-	g.P("// methods for them, and h's Init, Terminate, HandleDown and HandleExited,")
-	g.P("// if it has them, run as under actor.Run.")
+	g.P("// methods for them, and its Init, Terminate, HandleDown and HandleExited")
+	g.P("// run as under actor.Run.")
 	g.P("func Run", name, "(h ", server, ") ", fn, " {")
 	g.P("return ", g.QualifiedGoIdent(actorPkg.Ident("Serve")), "(h, Handle", name, "Call, Handle", name, "Message)")
 	g.P("}")

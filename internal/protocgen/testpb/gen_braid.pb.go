@@ -56,14 +56,20 @@ func (c EchoAddr) Clear(ctx context.Context, from proc.Caller) error {
 
 // EchoHandler is what a process of the Echo service does with what it is
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
-// is, and one per send. RunEcho and EchoChild run it as an actor, and
-// HandleEchoCall and HandleEchoMessage dispatch to it; UnimplementedEchoHandler
-// answers for the methods an implementation leaves out.
+// is, and one per send; and the actor's Init, Terminate, HandleDown and
+// HandleExited, so that one of another signature does not compile. RunEcho
+// and EchoChild run it as an actor, and HandleEchoCall and HandleEchoMessage
+// dispatch to it; UnimplementedEchoHandler answers for the methods an
+// implementation leaves out.
 type EchoHandler interface {
 	Ping(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Ping) (*Pong, error)
 	Count(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (*Pong, error)
 	Note(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Note) error
 	Clear(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error
+	actor.Initializer[proto.Message]
+	actor.Terminator[proto.Message]
+	actor.DownHandler[proto.Message]
+	actor.ExitedHandler[proto.Message]
 }
 
 // HandleEchoCall answers a call to a process of the Echo service through s,
@@ -94,8 +100,11 @@ func HandleEchoMessage(s EchoHandler, p *proc.Process[proto.Message], m proc.Msg
 	return nil
 }
 
-// UnimplementedEchoHandler answers proc.ErrType to every call and drops every send,
-// for an implementation to embed and override what it handles.
+// UnimplementedEchoHandler answers proc.ErrType to every call, drops every send,
+// and does nothing in Init, Terminate, HandleDown and HandleExited, as an actor
+// without them does: for an implementation to embed, by value, and override
+// what it handles. Embedded as a nil pointer, its methods panic, Init at
+// every start.
 type UnimplementedEchoHandler struct{}
 
 func (UnimplementedEchoHandler) Ping(*proc.Process[proto.Message], proc.Msg[proto.Message], *Ping) (*Pong, error) {
@@ -116,10 +125,20 @@ func (UnimplementedEchoHandler) Clear(p *proc.Process[proto.Message], m proc.Msg
 	return nil
 }
 
+func (UnimplementedEchoHandler) Init(*proc.Process[proto.Message]) error { return nil }
+
+func (UnimplementedEchoHandler) Terminate(*proc.Process[proto.Message], error) {}
+
+func (UnimplementedEchoHandler) HandleDown(*proc.Process[proto.Message], proc.Down) error { return nil }
+
+func (UnimplementedEchoHandler) HandleExited(*proc.Process[proto.Message], proc.Exited) error {
+	return nil
+}
+
 // RunEcho runs h as an actor of the Echo service, for Node.Spawn,
 // Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's
-// methods for them, and h's Init, Terminate, HandleDown and HandleExited,
-// if it has them, run as under actor.Run.
+// methods for them, and its Init, Terminate, HandleDown and HandleExited
+// run as under actor.Run.
 func RunEcho(h EchoHandler) func(*proc.Process[proto.Message]) error {
 	return actor.Serve(h, HandleEchoCall, HandleEchoMessage)
 }
@@ -164,11 +183,17 @@ func (c RoomAddr) Bounce(ctx context.Context, from proc.Caller, req *Ping) (*Pon
 
 // RoomHandler is what a process of the Room service does with what it is
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
-// is, and one per send. RunRoom and RoomChild run it as an actor, and
-// HandleRoomCall and HandleRoomMessage dispatch to it; UnimplementedRoomHandler
-// answers for the methods an implementation leaves out.
+// is, and one per send; and the actor's Init, Terminate, HandleDown and
+// HandleExited, so that one of another signature does not compile. RunRoom
+// and RoomChild run it as an actor, and HandleRoomCall and HandleRoomMessage
+// dispatch to it; UnimplementedRoomHandler answers for the methods an
+// implementation leaves out.
 type RoomHandler interface {
 	Bounce(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Ping) (*Pong, error)
+	actor.Initializer[proto.Message]
+	actor.Terminator[proto.Message]
+	actor.DownHandler[proto.Message]
+	actor.ExitedHandler[proto.Message]
 }
 
 // HandleRoomCall answers a call to a process of the Room service through s,
@@ -191,18 +216,31 @@ func HandleRoomMessage(s RoomHandler, p *proc.Process[proto.Message], m proc.Msg
 	return nil
 }
 
-// UnimplementedRoomHandler answers proc.ErrType to every call and drops every send,
-// for an implementation to embed and override what it handles.
+// UnimplementedRoomHandler answers proc.ErrType to every call, drops every send,
+// and does nothing in Init, Terminate, HandleDown and HandleExited, as an actor
+// without them does: for an implementation to embed, by value, and override
+// what it handles. Embedded as a nil pointer, its methods panic, Init at
+// every start.
 type UnimplementedRoomHandler struct{}
 
 func (UnimplementedRoomHandler) Bounce(*proc.Process[proto.Message], proc.Msg[proto.Message], *Ping) (*Pong, error) {
 	return nil, proc.ErrType
 }
 
+func (UnimplementedRoomHandler) Init(*proc.Process[proto.Message]) error { return nil }
+
+func (UnimplementedRoomHandler) Terminate(*proc.Process[proto.Message], error) {}
+
+func (UnimplementedRoomHandler) HandleDown(*proc.Process[proto.Message], proc.Down) error { return nil }
+
+func (UnimplementedRoomHandler) HandleExited(*proc.Process[proto.Message], proc.Exited) error {
+	return nil
+}
+
 // RunRoom runs h as an actor of the Room service, for Node.Spawn,
 // Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's
-// methods for them, and h's Init, Terminate, HandleDown and HandleExited,
-// if it has them, run as under actor.Run.
+// methods for them, and its Init, Terminate, HandleDown and HandleExited
+// run as under actor.Run.
 func RunRoom(h RoomHandler) func(*proc.Process[proto.Message]) error {
 	return actor.Serve(h, HandleRoomCall, HandleRoomMessage)
 }
@@ -235,11 +273,17 @@ func (c SinkAddr) Flush(ctx context.Context, from proc.Caller) error {
 
 // SinkHandler is what a process of the Sink service does with what it is
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
-// is, and one per send. RunSink and SinkChild run it as an actor, and
-// HandleSinkCall and HandleSinkMessage dispatch to it; UnimplementedSinkHandler
-// answers for the methods an implementation leaves out.
+// is, and one per send; and the actor's Init, Terminate, HandleDown and
+// HandleExited, so that one of another signature does not compile. RunSink
+// and SinkChild run it as an actor, and HandleSinkCall and HandleSinkMessage
+// dispatch to it; UnimplementedSinkHandler answers for the methods an
+// implementation leaves out.
 type SinkHandler interface {
 	Flush(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error
+	actor.Initializer[proto.Message]
+	actor.Terminator[proto.Message]
+	actor.DownHandler[proto.Message]
+	actor.ExitedHandler[proto.Message]
 }
 
 // HandleSinkCall answers a call to a process of the Sink service through s,
@@ -262,8 +306,11 @@ func HandleSinkMessage(s SinkHandler, p *proc.Process[proto.Message], m proc.Msg
 	return nil
 }
 
-// UnimplementedSinkHandler answers proc.ErrType to every call and drops every send,
-// for an implementation to embed and override what it handles.
+// UnimplementedSinkHandler answers proc.ErrType to every call, drops every send,
+// and does nothing in Init, Terminate, HandleDown and HandleExited, as an actor
+// without them does: for an implementation to embed, by value, and override
+// what it handles. Embedded as a nil pointer, its methods panic, Init at
+// every start.
 type UnimplementedSinkHandler struct{}
 
 func (UnimplementedSinkHandler) Flush(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
@@ -271,10 +318,20 @@ func (UnimplementedSinkHandler) Flush(p *proc.Process[proto.Message], m proc.Msg
 	return nil
 }
 
+func (UnimplementedSinkHandler) Init(*proc.Process[proto.Message]) error { return nil }
+
+func (UnimplementedSinkHandler) Terminate(*proc.Process[proto.Message], error) {}
+
+func (UnimplementedSinkHandler) HandleDown(*proc.Process[proto.Message], proc.Down) error { return nil }
+
+func (UnimplementedSinkHandler) HandleExited(*proc.Process[proto.Message], proc.Exited) error {
+	return nil
+}
+
 // RunSink runs h as an actor of the Sink service, for Node.Spawn,
 // Process.Spawn or Process.SpawnMonitor: its calls and sends go to h's
-// methods for them, and h's Init, Terminate, HandleDown and HandleExited,
-// if it has them, run as under actor.Run.
+// methods for them, and its Init, Terminate, HandleDown and HandleExited
+// run as under actor.Run.
 func RunSink(h SinkHandler) func(*proc.Process[proto.Message]) error {
 	return actor.Serve(h, HandleSinkCall, HandleSinkMessage)
 }

@@ -21,18 +21,20 @@ type (
 	M = proc.Msg[proto.Message]
 )
 
-// echo implements Echo but Clear, and counts its starts in Init. A note
-// "fail" ends it.
+// echo implements Echo but Clear, and counts its starts in Init and its
+// ends in Terminate. A note "fail" ends it.
 type echo struct {
 	testpb.UnimplementedEchoHandler
-	starts *atomic.Int64
-	notes  int64
+	starts, ends *atomic.Int64
+	notes        int64
 }
 
 func (e *echo) Init(*P) error {
 	e.starts.Add(1)
 	return nil
 }
+
+func (e *echo) Terminate(*P, error) { e.ends.Add(1) }
 
 func (*echo) Ping(_ *P, _ M, req *testpb.Ping) (*testpb.Pong, error) {
 	return &testpb.Pong{N: req.GetN()}, nil
@@ -48,13 +50,18 @@ func (e *echo) Note(_ *P, _ M, req *testpb.Note) error {
 	return nil
 }
 
-type room struct{}
+type room struct {
+	testpb.UnimplementedRoomHandler
+}
 
 func (room) Bounce(_ *P, _ M, req *testpb.Ping) (*testpb.Pong, error) {
 	return &testpb.Pong{N: req.GetN() + 1}, nil
 }
 
-type sink struct{ flushed chan<- struct{} }
+type sink struct {
+	testpb.UnimplementedSinkHandler
+	flushed chan<- struct{}
+}
 
 func (s sink) Flush(*P, M) error {
 	s.flushed <- struct{}{}
@@ -79,10 +86,10 @@ func TestRunUnderASupervisor(t *testing.T) {
 		c := proctest.New(t, "a", "b")
 		a, b := c.Node("a"), c.Node("b")
 		ctx := t.Context()
-		starts := &atomic.Int64{}
+		starts, ends := &atomic.Int64{}, &atomic.Int64{}
 		flushed := make(chan struct{}, 1)
 		if _, err := actor.Supervise(a, actor.Spec{Children: []actor.ChildSpec{
-			testpb.EchoChild(func() *echo { return &echo{starts: starts} }),
+			testpb.EchoChild(func() *echo { return &echo{starts: starts, ends: ends} }),
 			testpb.RoomChild("lobby", func() room { return room{} }),
 			testpb.SinkChild("sink", func() sink { return sink{flushed: flushed} }),
 		}}); err != nil {
@@ -113,8 +120,8 @@ func TestRunUnderASupervisor(t *testing.T) {
 			t.Fatalf("a call of a send's type: %v, want ErrType", err)
 		}
 
-		// A send's error ends the echo; it restarts from a fresh handler, Init
-		// and all.
+		// A send's error ends the echo, Terminate and all; it restarts from a
+		// fresh handler, Init and all.
 		if err := e.Note(ctx, b, &testpb.Note{Text: "fail"}); err != nil {
 			t.Fatal(err)
 		}
@@ -122,8 +129,8 @@ func TestRunUnderASupervisor(t *testing.T) {
 			r, err := e.Count(ctx, b)
 			return err == nil && r.GetN() == 0
 		})
-		if n := starts.Load(); n != 2 {
-			t.Fatalf("Init ran %d times, want 2", n)
+		if begun, ended := starts.Load(), ends.Load(); begun != 2 || ended != 1 {
+			t.Fatalf("Init ran %d times, Terminate %d, want 2 and 1", begun, ended)
 		}
 
 		if r, err := testpb.RoomAt("a", "lobby").Bounce(ctx, b, &testpb.Ping{N: 1}); err != nil || r.GetN() != 2 {

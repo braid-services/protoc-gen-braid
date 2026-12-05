@@ -2,11 +2,12 @@
 // process's contract: for each service marked with the braid.v1.process
 // option, an address whose methods are the service's rpcs (a Call per rpc,
 // a Send per one marked braid.v1.send), its constructors by the process's
-// name or prefix, a handler interface with one method per rpc, RunX and
-// XChild, which run a handler as an actor and as a supervisor's child, the
-// HandleXCall and HandleXMessage functions that dispatch a message to it,
-// and UnimplementedXHandler to embed. The file goes beside protoc-gen-go's,
-// as <name>_braid.pb.go, and takes the same module= and paths= parameters.
+// name or prefix, a handler interface with one method per rpc and the
+// actor's lifecycle methods, RunX and XChild, which run a handler as an
+// actor and as a supervisor's child, the HandleXCall and HandleXMessage
+// functions that dispatch a message to it, and UnimplementedXHandler to
+// embed. The file goes beside protoc-gen-go's, as <name>_braid.pb.go, and
+// takes the same module= and paths= parameters.
 //
 //	go get -tool braid.services/protoc-gen-braid
 //

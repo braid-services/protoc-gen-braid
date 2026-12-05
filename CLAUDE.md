@@ -113,12 +113,14 @@ for one with a `prefix`, the same taking an id. The process's side is
 `SHandler`, an interface with a method per rpc; `HandleSCall` and
 `HandleSMessage`, which dispatch a message to it by its type, for an
 actor's `HandleCall` and `HandleMessage`; and `UnimplementedSHandler`,
-which answers `proc.ErrType` to every call and logs and drops every send.
-A request with no fields is left out of the signatures. A call of a type
-the service has no call for is answered `proc.ErrType`; a send of one is
-logged and dropped. `RunS(h)` runs a handler as an actor, through
-`actor.Serve` with those two functions, which finds the handler's own
-`Init`, `Terminate`, `HandleDown` and `HandleExited`; `SChild` is a
+which answers `proc.ErrType` to every call, logs and drops every send, and
+does nothing in the lifecycle methods, for a handler to embed by value.
+`SHandler` embeds actor's `Initializer`, `Terminator`, `DownHandler` and
+`ExitedHandler` (D12), so a lifecycle method of the wrong signature does
+not compile. A request with no fields is left out of the signatures. A
+call of a type the service has no call for is answered `proc.ErrType`; a
+send of one is logged and dropped. `RunS(h)` runs a handler as an actor,
+through `actor.Serve` with those two functions; `SChild` is a
 supervisor's child registered as the process's name, `SChild(newHandler)`,
 `SChild(id, newHandler)` or `SChild(name, newHandler)` as the process has a
 name, a prefix or neither, building its handler afresh at every start.
