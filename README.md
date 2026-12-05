@@ -7,5 +7,6 @@ dispatch from a message to it.
 
 It is moving here from
 [floatdrop/grpcproc](https://github.com/floatdrop/grpcproc) v0.17.0's
-`protoc-gen-grpcproc`, onto proc's API. Nothing here is usable yet;
-[PLAN.md](PLAN.md) says what comes and in what order.
+`protoc-gen-grpcproc`, onto proc's API. The plugin is here, but neither
+its documentation nor a release is yet; [PLAN.md](PLAN.md) says what comes
+and in what order.

@@ -1,0 +1,9 @@
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: .
+    opt: module=braid.services/protoc-gen-braid
+  # This repository's own plugin, for the test protos.
+  - local: ["go", "run", "."]
+    out: .
+    opt: module=braid.services/protoc-gen-braid

@@ -14,9 +14,12 @@ deleted; git keeps it.
 
 ## Status
 
-Phase 0 is begun (2026-12-05): the repository exists locally, with this
-plan, `CLAUDE.md` and CI; it is not on GitHub yet, and braid.services does
-not serve its path. Phase 1, the import, is next.
+Phase 1 is done (2026-12-05), Phase 0 but for its last steps: the
+repository exists locally, with this plan, `CLAUDE.md` and CI, but is not
+on GitHub yet, and braid.services does not serve its path (steps 1 and 6).
+The import brought v0.17.0's three tests, their cases for topics and
+`After` replaced by cases for what D7 and D8 changed; coverage of the
+generator is 100.0%, and CI holds it there. Phase 2 is next.
 
 ## Decisions
 
@@ -124,7 +127,22 @@ one a line in `CHANGES.md` saying how to move.
 2. Audit the rest: `<S>AddrOf`, `<S>At`, `<S>Global`, `<S>Process`,
    `Handle<S>Call`, `Handle<S>Message`, `Unimplemented<S>Handler`,
    `go_name`, the names an rpc may not have.
-3. `CHANGES.md` for v0.1.0: how to move from protoc-gen-grpcproc v0.17.0.
+3. Fix what v0.17.0 let through, each with a test and a section of the map,
+   all generated code that does not compile or addresses the wrong
+   process, which the review of the import found:
+   - `taken` and the check of registered names cover one proto file, so
+     two files of one Go package may declare one identifier, or two
+     processes register under one name;
+   - a process's name that begins with another's prefix (`room:lobby`
+     beside `room:`), and a prefix that begins with another, register
+     under names both address;
+   - `taken` leaves out enum values (`Room_Addr` of `enum Room { Addr =
+     0; }`, beside `go_name: "Room_"`);
+   - a generated function's parameters (`c`, `ctx`, `from`, `req`, `s`,
+     `p`, `m`) hide a package of that name a request or reply is
+     declared in, which its body then cannot name.
+4. `CHANGES.md` for v0.1.0: how to move from protoc-gen-grpcproc v0.17.0,
+   and what was fixed.
 
 Done when: every generated identifier and option is kept for a reason
 `docs/DESIGN.md` gives, or gone with a line in `CHANGES.md`, and the gate,

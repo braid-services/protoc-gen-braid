@@ -1,0 +1,1187 @@
+file: {
+  name: "protocgen/testpb/gen.proto"
+  package: "braid.protocgen.test.v1"
+  dependency: "braid/v1/options.proto"
+  dependency: "google/protobuf/empty.proto"
+  message_type: {
+    name: "Ping"
+    field: {
+      name: "n"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      json_name: "n"
+    }
+  }
+  message_type: {
+    name: "Pong"
+    field: {
+      name: "n"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_INT64
+      json_name: "n"
+    }
+  }
+  message_type: {
+    name: "Note"
+    field: {
+      name: "text"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "text"
+    }
+  }
+  message_type: {
+    name: "Count"
+  }
+  message_type: {
+    name: "Clear"
+  }
+  message_type: {
+    name: "Room"
+    field: {
+      name: "id"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      json_name: "id"
+    }
+    field: {
+      name: "addr"
+      number: 2
+      label: LABEL_OPTIONAL
+      type: TYPE_STRING
+      oneof_index: 0
+      json_name: "addr"
+    }
+    nested_type: {
+      name: "Seat"
+    }
+    enum_type: {
+      name: "State"
+      value: {
+        name: "STATE_UNSPECIFIED"
+        number: 0
+      }
+    }
+    oneof_decl: {
+      name: "target"
+    }
+  }
+  enum_type: {
+    name: "Kind"
+    value: {
+      name: "KIND_UNSPECIFIED"
+      number: 0
+    }
+  }
+  service: {
+    name: "Echo"
+    method: {
+      name: "Ping"
+      input_type: ".braid.protocgen.test.v1.Ping"
+      output_type: ".braid.protocgen.test.v1.Pong"
+    }
+    method: {
+      name: "Count"
+      input_type: ".braid.protocgen.test.v1.Count"
+      output_type: ".braid.protocgen.test.v1.Pong"
+    }
+    method: {
+      name: "Note"
+      input_type: ".braid.protocgen.test.v1.Note"
+      output_type: ".google.protobuf.Empty"
+      options: {
+        [braid.v1.send]: true
+      }
+    }
+    method: {
+      name: "Clear"
+      input_type: ".braid.protocgen.test.v1.Clear"
+      output_type: ".google.protobuf.Empty"
+      options: {
+        [braid.v1.send]: true
+      }
+    }
+    options: {
+      [braid.v1.process]: {
+        name: "echo"
+      }
+    }
+  }
+  service: {
+    name: "RoomProcess"
+    method: {
+      name: "Bounce"
+      input_type: ".braid.protocgen.test.v1.Ping"
+      output_type: ".braid.protocgen.test.v1.Pong"
+    }
+    options: {
+      [braid.v1.process]: {
+        prefix: "room:"
+        go_name: "Room"
+      }
+    }
+  }
+  service: {
+    name: "Sink"
+    method: {
+      name: "Flush"
+      input_type: ".braid.protocgen.test.v1.Clear"
+      output_type: ".google.protobuf.Empty"
+      options: {
+        [braid.v1.send]: true
+      }
+    }
+    options: {
+      [braid.v1.process]: {}
+    }
+  }
+  service: {
+    name: "Plain"
+    method: {
+      name: "Bounce"
+      input_type: ".braid.protocgen.test.v1.Ping"
+      output_type: ".braid.protocgen.test.v1.Pong"
+    }
+  }
+  options: {
+    go_package: "braid.services/protoc-gen-braid/internal/protocgen/testpb;testpb"
+  }
+  source_code_info: {
+    location: {
+      span: 2
+      span: 0
+      span: 87
+      span: 1
+    }
+    location: {
+      path: 12
+      span: 2
+      span: 0
+      span: 18
+      leading_comments: " What protoc-gen-braid is tested on: a process registered under a name,\n with calls and sends, one named per instance, and one with no name.\n"
+    }
+    location: {
+      path: 2
+      span: 4
+      span: 0
+      span: 32
+    }
+    location: {
+      path: 3
+      path: 0
+      span: 6
+      span: 0
+      span: 32
+    }
+    location: {
+      path: 3
+      path: 1
+      span: 7
+      span: 0
+      span: 37
+    }
+    location: {
+      path: 8
+      span: 9
+      span: 0
+      span: 87
+    }
+    location: {
+      path: 8
+      path: 11
+      span: 9
+      span: 0
+      span: 87
+    }
+    location: {
+      path: 4
+      path: 0
+      span: 11
+      span: 0
+      span: 13
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 1
+      span: 11
+      span: 8
+      span: 12
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 5
+      span: 12
+      span: 2
+      span: 7
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      span: 12
+      span: 2
+      span: 14
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 1
+      span: 12
+      span: 8
+      span: 9
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 3
+      span: 12
+      span: 12
+      span: 13
+    }
+    location: {
+      path: 4
+      path: 1
+      span: 15
+      span: 0
+      span: 17
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 1
+      span: 15
+      span: 8
+      span: 12
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      path: 5
+      span: 16
+      span: 2
+      span: 7
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      span: 16
+      span: 2
+      span: 14
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      path: 1
+      span: 16
+      span: 8
+      span: 9
+    }
+    location: {
+      path: 4
+      path: 1
+      path: 2
+      path: 0
+      path: 3
+      span: 16
+      span: 12
+      span: 13
+    }
+    location: {
+      path: 4
+      path: 2
+      span: 19
+      span: 0
+      span: 21
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 1
+      span: 19
+      span: 8
+      span: 12
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      path: 5
+      span: 20
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      span: 20
+      span: 2
+      span: 18
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      path: 1
+      span: 20
+      span: 9
+      span: 13
+    }
+    location: {
+      path: 4
+      path: 2
+      path: 2
+      path: 0
+      path: 3
+      span: 20
+      span: 16
+      span: 17
+    }
+    location: {
+      path: 5
+      path: 0
+      span: 24
+      span: 0
+      span: 26
+      span: 1
+      leading_comments: " Kind is an enum of the file's own, whose Go name is taken too.\n"
+    }
+    location: {
+      path: 5
+      path: 0
+      path: 1
+      span: 24
+      span: 5
+      span: 9
+    }
+    location: {
+      path: 5
+      path: 0
+      path: 2
+      path: 0
+      path: 1
+      span: 25
+      span: 2
+      span: 18
+    }
+    location: {
+      path: 5
+      path: 0
+      path: 2
+      path: 0
+      span: 25
+      span: 2
+      span: 23
+    }
+    location: {
+      path: 5
+      path: 0
+      path: 2
+      path: 0
+      path: 2
+      span: 25
+      span: 21
+      span: 22
+    }
+    location: {
+      path: 4
+      path: 3
+      span: 29
+      span: 0
+      span: 16
+      leading_comments: " Count asks how many notes were kept: a request with no fields.\n"
+    }
+    location: {
+      path: 4
+      path: 3
+      path: 1
+      span: 29
+      span: 8
+      span: 13
+    }
+    location: {
+      path: 4
+      path: 4
+      span: 32
+      span: 0
+      span: 16
+      leading_comments: " Clear forgets the notes: a send with no fields.\n"
+    }
+    location: {
+      path: 4
+      path: 4
+      path: 1
+      span: 32
+      span: 8
+      span: 13
+    }
+    location: {
+      path: 6
+      path: 0
+      span: 35
+      span: 0
+      span: 48
+      span: 1
+      leading_comments: " Echo answers pings, and takes notes.\n"
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 1
+      span: 35
+      span: 8
+      span: 12
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 3
+      span: 36
+      span: 2
+      span: 45
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 3
+      path: 51101
+      span: 36
+      span: 9
+      span: 44
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 3
+      path: 51101
+      path: 1
+      span: 36
+      span: 31
+      span: 43
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      span: 39
+      span: 2
+      span: 56
+      leading_comments: " Ping is answered with a Pong of the same n. The message's name is the\n rpc's, so it is qualified.\n"
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      path: 1
+      span: 39
+      span: 6
+      span: 10
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      path: 2
+      span: 39
+      span: 11
+      span: 39
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 0
+      path: 3
+      span: 39
+      span: 50
+      span: 54
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      span: 40
+      span: 2
+      span: 58
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      path: 1
+      span: 40
+      span: 6
+      span: 11
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      path: 2
+      span: 40
+      span: 12
+      span: 41
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 1
+      path: 3
+      span: 40
+      span: 52
+      span: 56
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 2
+      span: 42
+      span: 2
+      span: 44
+      span: 3
+      leading_comments: " Note is kept; nothing answers it.\n"
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 2
+      path: 1
+      span: 42
+      span: 6
+      span: 10
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 2
+      path: 2
+      span: 42
+      span: 11
+      span: 39
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 2
+      path: 3
+      span: 42
+      span: 50
+      span: 71
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 2
+      path: 4
+      span: 43
+      span: 4
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 2
+      path: 4
+      path: 51101
+      span: 43
+      span: 4
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 3
+      span: 45
+      span: 2
+      span: 47
+      span: 3
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 3
+      path: 1
+      span: 45
+      span: 6
+      span: 11
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 3
+      path: 2
+      span: 45
+      span: 12
+      span: 41
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 3
+      path: 3
+      span: 45
+      span: 52
+      span: 73
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 3
+      path: 4
+      span: 46
+      span: 4
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 0
+      path: 2
+      path: 3
+      path: 4
+      path: 51101
+      span: 46
+      span: 4
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 1
+      span: 52
+      span: 0
+      span: 58
+      span: 1
+      leading_comments: " RoomProcess is a room, named per instance: \"room:\" + id. Its Go name is\n Room, which the message of that name keeps it from being in the proto.\n"
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 1
+      span: 52
+      span: 8
+      span: 19
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 3
+      span: 53
+      span: 2
+      span: 56
+      span: 4
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 3
+      path: 51101
+      span: 53
+      span: 9
+      span: 56
+      span: 3
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 3
+      path: 51101
+      path: 2
+      span: 54
+      span: 4
+      span: 19
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 3
+      path: 51101
+      path: 3
+      span: 55
+      span: 4
+      span: 19
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      span: 57
+      span: 2
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      path: 1
+      span: 57
+      span: 6
+      span: 12
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      path: 2
+      span: 57
+      span: 13
+      span: 17
+    }
+    location: {
+      path: 6
+      path: 1
+      path: 2
+      path: 0
+      path: 3
+      span: 57
+      span: 28
+      span: 32
+    }
+    location: {
+      path: 4
+      path: 5
+      span: 60
+      span: 0
+      span: 72
+      span: 1
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 1
+      span: 60
+      span: 8
+      span: 12
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      path: 5
+      span: 61
+      span: 2
+      span: 8
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      span: 61
+      span: 2
+      span: 16
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      path: 1
+      span: 61
+      span: 9
+      span: 11
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 0
+      path: 3
+      span: 61
+      span: 14
+      span: 15
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 8
+      path: 0
+      span: 63
+      span: 2
+      span: 65
+      span: 3
+      leading_comments: " A oneof's wrappers are Go types of their own, Room_Addr here.\n"
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 8
+      path: 0
+      path: 1
+      span: 63
+      span: 8
+      span: 14
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      path: 5
+      span: 64
+      span: 4
+      span: 10
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      span: 64
+      span: 4
+      span: 20
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      path: 1
+      span: 64
+      span: 11
+      span: 15
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 2
+      path: 1
+      path: 3
+      span: 64
+      span: 18
+      span: 19
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 3
+      path: 0
+      span: 68
+      span: 2
+      span: 17
+      leading_comments: " Seat and State are nested, which the generator's own names may not\n clash with either.\n"
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 3
+      path: 0
+      path: 1
+      span: 68
+      span: 10
+      span: 14
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 4
+      path: 0
+      span: 69
+      span: 2
+      span: 71
+      span: 3
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 4
+      path: 0
+      path: 1
+      span: 69
+      span: 7
+      span: 12
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 1
+      span: 70
+      span: 4
+      span: 21
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      span: 70
+      span: 4
+      span: 26
+    }
+    location: {
+      path: 4
+      path: 5
+      path: 4
+      path: 0
+      path: 2
+      path: 0
+      path: 2
+      span: 70
+      span: 24
+      span: 25
+    }
+    location: {
+      path: 6
+      path: 2
+      span: 77
+      span: 0
+      span: 82
+      span: 1
+      leading_comments: " Sink takes a Clear and nothing else: a process with no name and no\n prefix, addressed by PID or by a name of the application's, with a send\n only, whose request has no fields.\n"
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 1
+      span: 77
+      span: 8
+      span: 12
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 3
+      span: 78
+      span: 2
+      span: 33
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 3
+      path: 51101
+      span: 78
+      span: 9
+      span: 32
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 2
+      path: 0
+      span: 79
+      span: 2
+      span: 81
+      span: 3
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 2
+      path: 0
+      path: 1
+      span: 79
+      span: 6
+      span: 11
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 2
+      path: 0
+      path: 2
+      span: 79
+      span: 12
+      span: 17
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 2
+      path: 0
+      path: 3
+      span: 79
+      span: 28
+      span: 49
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 2
+      path: 0
+      path: 4
+      span: 80
+      span: 4
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 2
+      path: 2
+      path: 0
+      path: 4
+      path: 51101
+      span: 80
+      span: 4
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 3
+      span: 85
+      span: 0
+      span: 87
+      span: 1
+      leading_comments: " Plain is a gRPC service: not a process, and left alone.\n"
+    }
+    location: {
+      path: 6
+      path: 3
+      path: 1
+      span: 85
+      span: 8
+      span: 13
+    }
+    location: {
+      path: 6
+      path: 3
+      path: 2
+      path: 0
+      span: 86
+      span: 2
+      span: 34
+    }
+    location: {
+      path: 6
+      path: 3
+      path: 2
+      path: 0
+      path: 1
+      span: 86
+      span: 6
+      span: 12
+    }
+    location: {
+      path: 6
+      path: 3
+      path: 2
+      path: 0
+      path: 2
+      span: 86
+      span: 13
+      span: 17
+    }
+    location: {
+      path: 6
+      path: 3
+      path: 2
+      path: 0
+      path: 3
+      span: 86
+      span: 28
+      span: 32
+    }
+  }
+  syntax: "proto3"
+}
+file: {
+  name: "protocgen/testpb/nosvc.proto"
+  package: "braid.protocgen.test.v1"
+  message_type: {
+    name: "Nothing"
+  }
+  options: {
+    go_package: "braid.services/protoc-gen-braid/internal/protocgen/testpb;testpb"
+  }
+  source_code_info: {
+    location: {
+      span: 1
+      span: 0
+      span: 7
+      span: 18
+    }
+    location: {
+      path: 12
+      span: 1
+      span: 0
+      span: 18
+      leading_comments: " A file with no process in it, for which nothing is generated.\n"
+    }
+    location: {
+      path: 2
+      span: 3
+      span: 0
+      span: 32
+    }
+    location: {
+      path: 8
+      span: 5
+      span: 0
+      span: 87
+    }
+    location: {
+      path: 8
+      path: 11
+      span: 5
+      span: 0
+      span: 87
+    }
+    location: {
+      path: 4
+      path: 0
+      span: 7
+      span: 0
+      span: 18
+    }
+    location: {
+      path: 4
+      path: 0
+      path: 1
+      span: 7
+      span: 8
+      span: 15
+    }
+  }
+  syntax: "proto3"
+}

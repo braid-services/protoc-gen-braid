@@ -14,7 +14,15 @@ what comes next and when each is done. Read it before starting work, and
 keep it current: an open question that is settled moves into the decisions
 table, and a phase's step that changes is changed there first.
 
-The layout and the architecture arrive with the code in Phase 1.
+The layout: `main.go` is the command, `protogen.Options{}.Run` over
+`internal/protocgen`, which checks each service marked `braid.v1.process`
+and writes its file. `proto/braid/v1/options.proto` is the options a
+contract sets, `braid.v1.process` on a service and `braid.v1.send` on an
+rpc. `internal/protocgen/testpb` holds the test protos and the Go
+generated from them, the plugin's output among it, which compiles against
+the proc `go.mod` requires; `internal/protocgen/testdata/image.txtpb` is
+their descriptors, comments included, as `buf build` writes them, which
+the tests hand the plugin as protoc would.
 
 ## Working rules
 
@@ -53,9 +61,18 @@ The layout and the architecture arrive with the code in Phase 1.
 
 ```sh
 go test -race -count=1 ./...                         # the suite; always with -race
+go test -race -count=1 -run '^TestGenerateRefuses$' ./internal/protocgen  # one test
 go vet ./... && golangci-lint run ./...              # lint (config in .golangci.yml)
 test -z "$(gofmt -l .)"                              # formatting gate
+buf lint && buf generate                             # after editing a .proto or the generator
+buf build --as-file-descriptor-set --exclude-imports --path internal/protocgen/testpb -o internal/protocgen/testdata/image.txtpb  # after editing the test protos
 ```
+
+`buf generate` needs `protoc-gen-go` v1.36.12, the version CI regenerates
+with, and runs this checkout's plugin with `go run .`. The plugin reads the
+options through `proto/braid/v1/options.pb.go`, so after editing
+`options.proto` run `buf generate` twice: the first run rewrites that file
+while the plugin may be built from the old one.
 
 The gate, as CI runs it. Run it before committing:
 
@@ -64,9 +81,54 @@ test -z "$(gofmt -l .)" && go vet ./... && golangci-lint run ./... \
   && go test -race -count=1 ./...
 ```
 
+Then coverage of the generator, which must stay at 100%: the check lists
+the statements no test runs, and prints nothing when there are none.
+
+```sh
+go test -count=1 -coverprofile=coverage.out -coverpkg=./internal/protocgen ./internal/protocgen >/dev/null \
+  && awk 'NR > 1 && $2 > 0 { runs[$1] += $NF } END { for (b in runs) if (runs[b] == 0) print b }' coverage.out
+```
+
 To work on the plugin and proc together, a `go.work` (ignored by git) in
 this directory with `use . ../proc` builds against the proc checkout beside
 it.
+
+## Architecture
+
+**A contract is a service.** A service marked `braid.v1.process` is what a
+process accepts and answers: each rpc a call, answered with its response,
+or a send, marked `braid.v1.send`, which returns `google.protobuf.Empty`. A
+service without the option is left alone, so a gRPC service and a process
+can share a file. A file with no process gets no file.
+
+**What is written, per service `S`.** `SAddr`, an address embedding
+`proc.Addr[proto.Message]` with a method per rpc, and `SAddrOf(Target)`;
+for a process with a `name`, `SProcess`, `SAt(node)` and `SGlobal()`, and
+for one with a `prefix`, the same taking an id. The process's side is
+`SHandler`, an interface with a method per rpc; `HandleSCall` and
+`HandleSMessage`, which dispatch a message to it by its type, for an
+actor's `HandleCall` and `HandleMessage`; and `UnimplementedSHandler`,
+which answers `proc.ErrType` to every call and logs and drops every send.
+A request with no fields is left out of the signatures. A call of a type
+the service has no call for is answered `proc.ErrType`; a send of one is
+logged and dropped.
+
+**Refused, with the rpc or service named.** Streaming; a send that returns
+anything but `Empty`; an rpc named as a method of `proc.Addr` or of an
+actor (`reserved`); two rpcs of one kind taking one message, since a
+message is dispatched by its type; two rpcs of one Go name; a `go_name`
+that is not an exported identifier; a generated identifier the file
+declares already; a process with both a name and a prefix, and two
+processes of one file under one name.
+
+## Conventions
+
+- **Generated code is generated.** `.pb.go` files come from `buf generate`
+  (`buf.yaml`, `buf.gen.yaml`), the `_braid.pb.go` one from this
+  checkout's plugin; CI regenerates them and the test image, and fails on
+  a diff. `TestGenerate` compares the plugin's output with the committed
+  file, so a change to the generator changes `gen_braid.pb.go` in the same
+  commit.
 
 ## Tooling caveats
 

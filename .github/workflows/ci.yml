@@ -27,3 +27,35 @@ jobs:
           version: v2.15.0
       - name: Test
         run: go test -race -count=1 ./...
+      # Every statement, not a total rounded to 100.0%, which one missed
+      # statement in two thousand still prints.
+      - name: Coverage of the generator (must stay at 100%)
+        run: |
+          go test -count=1 -coverprofile="$RUNNER_TEMP/cover.out" -coverpkg=./internal/protocgen ./internal/protocgen
+          echo "coverage of ./internal/protocgen: $(go tool cover -func="$RUNNER_TEMP/cover.out" | awk '/^total:/ {print $3}')"
+          uncovered=$(awk 'NR > 1 && $2 > 0 { runs[$1] += $NF } END { for (b in runs) if (runs[b] == 0) print b }' "$RUNNER_TEMP/cover.out" | sort)
+          [ -z "$uncovered" ] || { echo "statements no test runs:"; echo "$uncovered"; exit 1; }
+
+  generate:
+    name: generated code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+      - uses: bufbuild/buf-action@v1
+        with:
+          setup_only: true
+      # The version that wrote the committed files, so a new release is not
+      # a diff.
+      - run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+      # buf generate runs the plugin from this checkout (go run .), so the
+      # test protos' _braid.pb.go is what the committed generator writes.
+      - name: Lint and regenerate
+        run: |
+          buf lint
+          buf generate
+          buf build --as-file-descriptor-set --exclude-imports --path internal/protocgen/testpb -o internal/protocgen/testdata/image.txtpb
+          # status, not diff: a generated file never committed is untracked.
+          test -z "$(git status --porcelain -- '*.pb.go' internal/protocgen/testdata)" || (git status --short -- '*.pb.go' internal/protocgen/testdata && git diff -- '*.pb.go' internal/protocgen/testdata && echo "generated code is stale: run buf generate, and buf build for the test image (see CLAUDE.md)" && exit 1)

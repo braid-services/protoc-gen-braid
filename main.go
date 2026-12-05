@@ -1,6 +1,29 @@
 // Command protoc-gen-braid is a protoc plugin that writes the Go of a
-// process's contract over braid.services/proc. It writes nothing yet: see
-// PLAN.md.
+// process's contract: for each service marked with the braid.v1.process
+// option, an address whose methods are the service's rpcs (a Call per rpc,
+// a Send per one marked braid.v1.send), its constructors by the process's
+// name or prefix, a handler interface with one method per rpc, the
+// HandleXCall and HandleXMessage functions that dispatch a message to it,
+// for an actor's HandleCall and HandleMessage, and UnimplementedXHandler to
+// embed. The file goes beside protoc-gen-go's, as <name>_braid.pb.go, and
+// takes the same module= and paths= parameters.
+//
+//	go get -tool braid.services/protoc-gen-braid
+//
+// and in buf.gen.yaml:
+//
+//	plugins:
+//	  - local: ["go", "tool", "protoc-gen-braid"]
+//	    out: .
+//	    opt: module=example.com/app
 package main
 
-func main() {}
+import (
+	"google.golang.org/protobuf/compiler/protogen"
+
+	"braid.services/protoc-gen-braid/internal/protocgen"
+)
+
+func main() {
+	protogen.Options{}.Run(protocgen.Generate)
+}

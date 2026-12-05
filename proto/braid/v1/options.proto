@@ -1,0 +1,41 @@
+// Options that make a service the contract of a process, which
+// protoc-gen-braid writes the client and the server of. See the command's
+// doc, braid.services/protoc-gen-braid.
+syntax = "proto3";
+
+package braid.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "braid.services/protoc-gen-braid/proto/braid/v1;braidv1";
+
+// ProcessOptions says a service is what a process accepts and answers: each
+// rpc a call, answered with its response, or a send (see send). A service
+// without it is left alone: a gRPC service, say.
+message ProcessOptions {
+  // The name the process is registered under on its node, for a
+  // <Service>At(node) constructor, <Service>Global() and a
+  // <Service>Process constant. Empty for a process named per instance
+  // (see prefix), or addressed by PID or by a name of the application's.
+  string name = 1;
+  // The prefix of the names of processes named per instance, as a room is
+  // "room:" + its id: for <Service>Process(id), <Service>At(node, id) and
+  // <Service>Global(id). Exclusive with name.
+  string prefix = 2;
+  // The Go name the generated identifiers are made from, when the
+  // service's own would clash: a service and a message may not share a
+  // name in protobuf, so a service RelayProcess beside a message Relay
+  // takes go_name "Relay" and is RelayAddr all the same.
+  string go_name = 3;
+}
+
+extend google.protobuf.ServiceOptions {
+  // process marks the service as a process's contract.
+  ProcessOptions process = 51101;
+}
+
+extend google.protobuf.MethodOptions {
+  // send marks an rpc as a send: the process takes the message and
+  // answers nothing. It must return google.protobuf.Empty.
+  bool send = 51101;
+}

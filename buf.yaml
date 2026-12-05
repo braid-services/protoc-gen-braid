@@ -1,0 +1,22 @@
+version: v2
+modules:
+  - path: proto
+  # The plugin's test protos: their package is not their directory, and a
+  # contract's rpcs take and return the process's own messages, Ping and
+  # Pong, one request shared by two services, and Empty for a send.
+  - path: internal
+    lint:
+      use:
+        - STANDARD
+      except:
+        - PACKAGE_DIRECTORY_MATCH
+        - SERVICE_SUFFIX
+        - RPC_REQUEST_RESPONSE_UNIQUE
+        - RPC_REQUEST_STANDARD_NAME
+        - RPC_RESPONSE_STANDARD_NAME
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE
