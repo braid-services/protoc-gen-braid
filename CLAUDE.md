@@ -110,9 +110,9 @@ can share a file. A file with no process gets no file.
 `proc.Addr[proto.Message]` with a method per rpc, and `SAddrOf(Target)`;
 for a process with a `name`, `SProcess`, `SAt(node)` and `SGlobal()`, and
 for one with a `prefix`, the same taking an id. The process's side is
-`SHandler`, an interface with a method per rpc; `HandleSCall` and
-`HandleSMessage`, which dispatch a message to it by its type, for an
-actor's `HandleCall` and `HandleMessage`; and `UnimplementedSHandler`,
+`SHandler`, an interface with a method per rpc; `handleSCall` and
+`handleSMessage`, unexported, which dispatch a message to it by its type;
+and `UnimplementedSHandler`,
 which answers `proc.ErrType` to every call, logs and drops every send, and
 does nothing in the lifecycle methods, for a handler to embed by value.
 `SHandler` embeds actor's `Initializer`, `Terminator`, `DownHandler` and
@@ -120,18 +120,22 @@ does nothing in the lifecycle methods, for a handler to embed by value.
 not compile. A request with no fields is left out of the signatures. A
 call of a type the service has no call for is answered `proc.ErrType`; a
 send of one is logged and dropped. `RunS(h)` runs a handler as an actor,
-through `actor.Serve` with `HandleSCall` and `HandleSMessage`; `SChild` is a
+through `actor.Serve` with `handleSCall` and `handleSMessage`; `SChild` is a
 supervisor's child registered as the process's name, `SChild(newHandler)`,
 `SChild(id, newHandler)` or `SChild(name, newHandler)` as the process has a
 name, a prefix or neither, building its handler afresh at every start.
 
 **Refused, with the rpc or service named.** Streaming; a send that returns
-anything but `Empty`; an rpc named as a method of `proc.Addr` or of an
-actor (`reserved`); two rpcs of one kind taking one message, since a
-message is dispatched by its type; two rpcs of one Go name; a `go_name`
-that is not an exported identifier; a generated identifier the file
-declares already; a process with both a name and a prefix, and two
-processes of one file under one name.
+anything but `Empty`; an rpc named as a method of `proc.Addr` or of a
+lifecycle interface (`reserved`); two rpcs of one kind taking one message,
+since a message is dispatched by its type; two rpcs of one Go name; a
+`go_name` that is not an exported identifier; a process with both a name
+and a prefix. Across the Go package (`checkPackage`), its files asked for
+and only imported: a generated identifier the package declares already
+(`declared`), and two processes that may register under one name, a name
+under a prefix included (`service.overlaps`). A generated function's
+locals take a `_` until no import of the file has their name
+(`newLocals`).
 
 ## Testing strategy
 

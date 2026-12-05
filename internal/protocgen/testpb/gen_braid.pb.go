@@ -58,9 +58,8 @@ func (c EchoAddr) Clear(ctx context.Context, from proc.Caller) error {
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
 // is, and one per send; and the actor's Init, Terminate, HandleDown and
 // HandleExited, so that one of another signature does not compile. RunEcho
-// and EchoChild run it as an actor, and HandleEchoCall and HandleEchoMessage
-// dispatch to it; UnimplementedEchoHandler answers for the methods an
-// implementation leaves out.
+// and EchoChild run it as an actor; UnimplementedEchoHandler answers for the
+// methods an implementation leaves out.
 type EchoHandler interface {
 	Ping(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Ping) (*Pong, error)
 	Count(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (*Pong, error)
@@ -72,10 +71,9 @@ type EchoHandler interface {
 	actor.ExitedHandler[proto.Message]
 }
 
-// HandleEchoCall answers a call to a process of the Echo service through s,
-// for an actor.CallHandler's HandleCall; a call of another type is answered
-// proc.ErrType.
-func HandleEchoCall(s EchoHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (proto.Message, error) {
+// handleEchoCall answers a call to a process of the Echo service through s;
+// a call of another type is answered proc.ErrType.
+func handleEchoCall(s EchoHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (proto.Message, error) {
 	switch req := m.Body.(type) {
 	case *Ping:
 		return s.Ping(p, m, req)
@@ -85,11 +83,11 @@ func HandleEchoCall(s EchoHandler, p *proc.Process[proto.Message], m proc.Msg[pr
 	return nil, proc.ErrType
 }
 
-// HandleEchoMessage takes a send to a process of the Echo service through s,
-// for an actor.Handler's HandleMessage; a message of another type is logged
-// and dropped, as actor.CallsOnly drops one. A message the process is sent
-// other than through its address is declared as a send too.
-func HandleEchoMessage(s EchoHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
+// handleEchoMessage takes a send to a process of the Echo service through s;
+// a message of another type is logged and dropped, as actor.CallsOnly drops
+// one. A message the process is sent other than through its address is
+// declared as a send too.
+func handleEchoMessage(s EchoHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
 	switch req := m.Body.(type) {
 	case *Note:
 		return s.Note(p, m, req)
@@ -140,7 +138,7 @@ func (UnimplementedEchoHandler) HandleExited(*proc.Process[proto.Message], proc.
 // methods for them, and its Init, Terminate, HandleDown and HandleExited
 // run as under actor.Run.
 func RunEcho(h EchoHandler) func(*proc.Process[proto.Message]) error {
-	return actor.Serve(h, HandleEchoCall, HandleEchoMessage)
+	return actor.Serve(h, handleEchoCall, handleEchoMessage)
 }
 
 // EchoChild is a supervisor's child of the Echo service, registered as
@@ -185,9 +183,8 @@ func (c RoomAddr) Bounce(ctx context.Context, from proc.Caller, req *Ping) (*Pon
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
 // is, and one per send; and the actor's Init, Terminate, HandleDown and
 // HandleExited, so that one of another signature does not compile. RunRoom
-// and RoomChild run it as an actor, and HandleRoomCall and HandleRoomMessage
-// dispatch to it; UnimplementedRoomHandler answers for the methods an
-// implementation leaves out.
+// and RoomChild run it as an actor; UnimplementedRoomHandler answers for the
+// methods an implementation leaves out.
 type RoomHandler interface {
 	Bounce(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Ping) (*Pong, error)
 	actor.Initializer[proto.Message]
@@ -196,10 +193,9 @@ type RoomHandler interface {
 	actor.ExitedHandler[proto.Message]
 }
 
-// HandleRoomCall answers a call to a process of the Room service through s,
-// for an actor.CallHandler's HandleCall; a call of another type is answered
-// proc.ErrType.
-func HandleRoomCall(s RoomHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (proto.Message, error) {
+// handleRoomCall answers a call to a process of the Room service through s;
+// a call of another type is answered proc.ErrType.
+func handleRoomCall(s RoomHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (proto.Message, error) {
 	switch req := m.Body.(type) {
 	case *Ping:
 		return s.Bounce(p, m, req)
@@ -207,11 +203,11 @@ func HandleRoomCall(s RoomHandler, p *proc.Process[proto.Message], m proc.Msg[pr
 	return nil, proc.ErrType
 }
 
-// HandleRoomMessage takes a send to a process of the Room service through s,
-// for an actor.Handler's HandleMessage; a message of another type is logged
-// and dropped, as actor.CallsOnly drops one. A message the process is sent
-// other than through its address is declared as a send too.
-func HandleRoomMessage(s RoomHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
+// handleRoomMessage takes a send to a process of the Room service through s;
+// a message of another type is logged and dropped, as actor.CallsOnly drops
+// one. A message the process is sent other than through its address is
+// declared as a send too.
+func handleRoomMessage(s RoomHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
 	p.Log().Warn("room: dropped a message that is not one of its sends", "from", m.From, "type", proto.MessageName(m.Body))
 	return nil
 }
@@ -242,7 +238,7 @@ func (UnimplementedRoomHandler) HandleExited(*proc.Process[proto.Message], proc.
 // methods for them, and its Init, Terminate, HandleDown and HandleExited
 // run as under actor.Run.
 func RunRoom(h RoomHandler) func(*proc.Process[proto.Message]) error {
-	return actor.Serve(h, HandleRoomCall, HandleRoomMessage)
+	return actor.Serve(h, handleRoomCall, handleRoomMessage)
 }
 
 // RoomChild is a supervisor's child of the Room service for id, registered
@@ -275,9 +271,8 @@ func (c SinkAddr) Flush(ctx context.Context, from proc.Caller) error {
 // sent: a method per call, whose result is the reply, as actor.CallHandler's
 // is, and one per send; and the actor's Init, Terminate, HandleDown and
 // HandleExited, so that one of another signature does not compile. RunSink
-// and SinkChild run it as an actor, and HandleSinkCall and HandleSinkMessage
-// dispatch to it; UnimplementedSinkHandler answers for the methods an
-// implementation leaves out.
+// and SinkChild run it as an actor; UnimplementedSinkHandler answers for the
+// methods an implementation leaves out.
 type SinkHandler interface {
 	Flush(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error
 	actor.Initializer[proto.Message]
@@ -286,18 +281,17 @@ type SinkHandler interface {
 	actor.ExitedHandler[proto.Message]
 }
 
-// HandleSinkCall answers a call to a process of the Sink service through s,
-// for an actor.CallHandler's HandleCall; a call of another type is answered
-// proc.ErrType.
-func HandleSinkCall(s SinkHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (proto.Message, error) {
+// handleSinkCall answers a call to a process of the Sink service through s;
+// a call of another type is answered proc.ErrType.
+func handleSinkCall(s SinkHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (proto.Message, error) {
 	return nil, proc.ErrType
 }
 
-// HandleSinkMessage takes a send to a process of the Sink service through s,
-// for an actor.Handler's HandleMessage; a message of another type is logged
-// and dropped, as actor.CallsOnly drops one. A message the process is sent
-// other than through its address is declared as a send too.
-func HandleSinkMessage(s SinkHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
+// handleSinkMessage takes a send to a process of the Sink service through s;
+// a message of another type is logged and dropped, as actor.CallsOnly drops
+// one. A message the process is sent other than through its address is
+// declared as a send too.
+func handleSinkMessage(s SinkHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error {
 	switch m.Body.(type) {
 	case *Clear:
 		return s.Flush(p, m)
@@ -333,7 +327,7 @@ func (UnimplementedSinkHandler) HandleExited(*proc.Process[proto.Message], proc.
 // methods for them, and its Init, Terminate, HandleDown and HandleExited
 // run as under actor.Run.
 func RunSink(h SinkHandler) func(*proc.Process[proto.Message]) error {
-	return actor.Serve(h, HandleSinkCall, HandleSinkMessage)
+	return actor.Serve(h, handleSinkCall, handleSinkMessage)
 }
 
 // SinkChild is a supervisor's child of the Sink service, registered as name,

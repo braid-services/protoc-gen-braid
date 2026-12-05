@@ -22,7 +22,12 @@ over actor's new `Serve`, and a test runs them under a supervisor; D12
 makes a handler's lifecycle methods part of its interface. The safety
 net: `docs/INVARIANTS.md` maps fifteen invariants to their guards,
 coverage of the generator is 100% and CI holds it there, and both
-mutation passes leave no survivor. Phase 3 is next.
+mutation passes leave no survivor. Phase 3 is done too: the audit keeps
+every identifier and option but the exported dispatch (D13),
+`docs/DESIGN.md` gives each its reason and `CHANGES.md` says how to move
+from v0.17.0; the four bugs the import's review found are fixed, and a
+fifth, a process with no rpcs that did not compile, each with its tests
+and its section of the map (D14, I16). Phase 4 is next.
 
 ## Decisions
 
@@ -40,6 +45,8 @@ mutation passes leave no survivor. Phase 3 is next.
 | D10 | The first tag is v0.1.0, after proc's and actor's v0.1.0, and requires them | Never tag a version not meant to exist, as the proxy keeps it |
 | D11 | The plugin writes what runs a service as an actor (Q1): `Run<S>(h)`, a process function over actor's `Serve` (actor's D11), and `<S>Child`, an `actor.ChildSpec` registered as the process's name that builds its handler afresh at every start: `<S>Child(newHandler)` for a process with a name, `(id, newHandler)` with a prefix, `(name, newHandler)` with neither | An implementation writes only its rpcs' methods, and `Init`, `Terminate`, `HandleDown` or `HandleExited` if it wants them (D12); a supervisor lists `<S>Child(func() *impl { ... })`. `<S>Child` is generic in the handler's type, as `actor.Child` is, so a constructor of the concrete type fits. Generated code imports actor (D4) |
 | D12 | The handler interface embeds actor's `Initializer`, `Terminator`, `DownHandler` and `ExitedHandler` of `proto.Message`, and `Unimplemented<S>Handler` does nothing in their methods | A lifecycle method of the wrong signature, `Init(*proc.Process[*Ping])` say, is a compile error where the interface is needed, `<S>Child` or `Run<S>`, instead of a method `Serve` never finds; so is one on the pointer of a handler passed by value, which hides the embedded one and leaves the value none. Nothing else a handler sees changes: actor's loop does with an `Init`, `HandleDown` or `HandleExited` that returns nil, and a `Terminate` that does nothing, what it does without them. A panic is now always recovered and raised again by the loop's `Terminate` defer; the stack proc logs keeps the frames where it began. An implementation embeds `Unimplemented<S>Handler` by value, as gRPC's do, or writes all four: embedded as a nil pointer, its `Init` panics at every start |
+| D13 | Phase 3's audit: every generated identifier and option is kept, for the reasons `docs/DESIGN.md` gives, but `Handle<S>Call` and `Handle<S>Message`, now `handle<S>Call` and `handle<S>Message`; and `HandleCall` and `HandleMessage` leave the names an rpc may not have | `Run<S>` is how a handler runs, so no actor of the application's hands to the dispatch, and unexported it is no API to keep; a message taken other than through the address is declared as a send. The handler is no `actor.Handler`, and `Serve` looks for neither method on it, so an rpc of either name collides with nothing |
+| D14 | The checks span the Go package: the identifiers and the registered names of every file of it in the request, asked for or only imported; a name under a prefix, and a prefix that begins another, are refused | Its files declare into one namespace, and its processes run on the same nodes. Two packages' processes may share a name, which is theirs to keep apart. A process with neither name nor prefix is named by the application, unchecked |
 
 ## Open questions
 

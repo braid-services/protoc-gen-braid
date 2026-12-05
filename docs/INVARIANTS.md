@@ -19,20 +19,21 @@ meaning. "testpb does not build" is a break whose code does not compile
 against the tests that use it.
 
 - [I01](#i01-a-file-gets-code-for-its-processes-and-nothing-else): A file gets code for its processes, and nothing else
-- [I02](#i02-nothing-generated-is-named-as-what-the-file-declares): Nothing generated is named as what the file declares
+- [I02](#i02-nothing-generated-is-named-as-what-its-go-package-declares): Nothing generated is named as what its Go package declares
 - [I03](#i03-an-rpc-is-not-named-as-a-method-the-generated-code-needs): An rpc is not named as a method the generated code needs
 - [I04](#i04-each-rpc-has-a-method-of-its-own): Each rpc has a method of its own
 - [I05](#i05-go_name-is-an-exported-go-identifier): `go_name` is an exported Go identifier
 - [I06](#i06-a-contract-is-what-a-process-does-no-streaming-and-a-send-answers-nothing): A contract is what a process does: no streaming, and a send answers nothing
 - [I07](#i07-a-message-is-dispatched-by-its-type-to-one-rpc-of-each-kind): A message is dispatched by its type, to one rpc of each kind
 - [I08](#i08-what-no-rpc-takes-is-answered-errtype-or-dropped): What no rpc takes is answered `ErrType`, or dropped
-- [I09](#i09-a-process-is-named-one-way-and-no-two-of-a-file-alike): A process is named one way, and no two of a file alike
+- [I09](#i09-a-process-is-named-one-way-and-no-two-of-a-go-package-may-share-a-name): A process is named one way, and no two of a Go package may share a name
 - [I10](#i10-an-address-and-a-child-agree-on-the-registered-name): An address and a child agree on the registered name
 - [I11](#i11-a-request-with-no-fields-is-left-out-of-the-signatures): A request with no fields is left out of the signatures
 - [I12](#i12-a-handler-runs-as-an-actor-its-lifecycle-methods-part-of-its-interface): A handler runs as an actor, its lifecycle methods part of its interface
 - [I13](#i13-a-proto-comment-is-the-doc-of-what-it-declares): A proto comment is the doc of what it declares
 - [I14](#i14-the-same-input-writes-the-same-code): The same input writes the same code
 - [I15](#i15-the-plugin-takes-proto2-proto3-and-editions-to-2023): The plugin takes proto2, proto3 and editions to 2023
+- [I16](#i16-no-local-hides-an-import-and-every-import-is-used): No local hides an import, and every import is used
 
 ## I01 A file gets code for its processes, and nothing else
 
@@ -41,40 +42,56 @@ marked `braid.v1.process`, with the code of those services only; a file
 with none gets no file, and a file only imported gets none, processes and
 all.
 
-- **Enforced by:** `Generate` (`f.Generate`), `generateFile` (the services
-  marked, and none)
+- **Enforced by:** `Generate` (`f.Generate`, the files with processes),
+  `checkPackage` (the services marked)
 - **Guards:** TestGenerate, TestGenerateNothingElse
 - **Broken on purpose:** a file only imported generated:
-  TestGenerateNothingElse. A file with no process given a file:
-  TestGenerate, TestGenerateNothingElse. The service without the option
+  TestGenerateNothingElse. A file with no process given a file: testpb and
+  the options' package do not build, since that file imports what it does
+  not use; run against the committed code, TestGenerate,
+  TestGenerateNothingElse and five others. The service without the option
   generated: TestGenerate.
 
-## I02 Nothing generated is named as what the file declares
+## I02 Nothing generated is named as what its Go package declares
 
-An identifier a service's code declares (`service.idents`) is not the Go
-name protoc-gen-go gives a message of the file, nested or not, an enum or
-a oneof field's wrapper, nor one another service's code declares: the
-service is refused, naming the identifier and what has it. A process with
-no name or prefix declares no `SProcess`, `SAt` or `SGlobal`, so a message
-may be named so.
+An identifier a service's code declares (`service.idents`) is not one
+protoc-gen-go declares for a file of its Go package, the files asked for
+and those only imported alike: a message's, nested or not, an enum's or
+its `_name` or `_value` map, an enum value's, a oneof field's wrapper, a
+proto2 default's (`Default_`) or an extension's (`E_`); nor one another
+service of the package declares. The service is refused, naming the
+identifier and what has it. A process with no name or prefix declares no
+`SProcess`, `SAt` or `SGlobal`, so a message may be named so; proto3's
+`optional`, whose oneof is synthetic, has no wrapper; and a process of a
+file only imported that would be refused is passed over, as no code of it
+can exist.
 
-- **Enforced by:** `generateFile` (`taken`), `service.idents`
-- **Guards:** TestGenerateRefuses, TestGenerateAllows
-- **Broken on purpose:** `taken` not looked up, or no nested enum, oneof
-  wrapper or other service's code in it: TestGenerateRefuses each. A
-  process with no name declaring `SProcess`, `SAt` and `SGlobal`:
-  TestGenerateAllows.
+- **Enforced by:** `checkPackage` (`taken`), `declared`, `service.idents`
+- **Guards:** TestGenerateRefuses, TestGenerateAllows,
+  TestGenerateChecksThePackage
+- **Broken on purpose:** `taken` not looked up, or another service's code
+  not in it: TestGenerateChecksThePackage, TestGenerateRefuses. No nested
+  enum, oneof wrapper, enum value, enum's name or value map, default,
+  extension or nested extension in it: TestGenerateRefuses each. Only the
+  files asked for checked, or each file alone, or a refused process of a
+  file only imported refusing the run, every process of such a file
+  passed over, or those after the refused one, another package only
+  imported checked, or proto3's optional taken for a wrapper:
+  TestGenerateChecksThePackage each. A process with no name
+  declaring `SProcess`, `SAt` and `SGlobal`: TestGenerateAllows.
 
 ## I03 An rpc is not named as a method the generated code needs
 
 An rpc is not named as a method of `proc.Addr`, which the address embeds
-and whose `Call` and `Send` its methods call, nor as a method of the
-actor's (`reserved`); other names, `CallLink` say, are left alone.
+and whose `Call` and `Send` its methods call, nor as one of the lifecycle
+interfaces the handler interface embeds, `Init`, `Terminate`,
+`HandleDown` and `HandleExited` (`reserved`); other names, `CallLink`,
+`HandleCall` or `HandleMessage` say, are left alone.
 
 - **Enforced by:** `check` (`reserved`)
 - **Guards:** TestGenerateRefuses, TestGenerateAllows
 - **Broken on purpose:** `reserved` not checked: TestGenerateRefuses.
-  `CallLink` reserved: TestGenerateAllows.
+  `CallLink` reserved, or `HandleCall`: TestGenerateAllows each.
 
 ## I04 Each rpc has a method of its own
 
@@ -107,15 +124,16 @@ way, is refused; and a send, marked `braid.v1.send`, returns
 
 ## I07 A message is dispatched by its type, to one rpc of each kind
 
-`HandleSCall` hands a call to the call rpc that takes its type, and
-`HandleSMessage` a send to the send rpc that does; so no two rpcs of one
+`handleSCall` hands a call to the call rpc that takes its type, and
+`handleSMessage` a send to the send rpc that does; so no two rpcs of one
 kind take one message, and a call and a send may.
 
 - **Enforced by:** `check` (`inputs`), `dispatch`
 - **Guards:** TestGenerateRefuses, TestGenerateAllows,
   TestRunUnderASupervisor
 - **Broken on purpose:** two rpcs of one kind taking one message:
-  TestGenerateRefuses. A call and a send refused for one: TestGenerateAllows.
+  TestGenerateRefuses. A call and a send refused for one: TestGenerateAllows,
+  TestGenerateHidesNoImport.
   Each kind's first rpc dispatched only: TestGenerateAllows,
   TestRunUnderASupervisor.
 
@@ -126,8 +144,8 @@ a message of a type it has no send for is logged and dropped, and the
 process goes on. `UnimplementedSHandler` answers its calls `proc.ErrType`
 and logs and drops its sends.
 
-- **Enforced by:** `generateService` (`HandleSCall`'s and
-  `HandleSMessage`'s ends, `UnimplementedSHandler`)
+- **Enforced by:** `generateService` (`handleSCall`'s and
+  `handleSMessage`'s ends, `UnimplementedSHandler`)
 - **Guards:** TestGenerate, TestRunUnderASupervisor
 - **Broken on purpose:** a call of no call's type answered
   `context.Canceled`: TestGenerate, TestRunUnderASupervisor. A message of
@@ -135,15 +153,24 @@ and logs and drops its sends.
   `Unimplemented`'s call answered `context.Canceled`, or its send ending
   the process: TestRunUnderASupervisor each.
 
-## I09 A process is named one way, and no two of a file alike
+## I09 A process is named one way, and no two of a Go package may share a name
 
-A process has a `name` or a `prefix`, or neither, not both; and two
-processes of a file with names do not register under one.
+A process has a `name` or a `prefix`, or neither, not both. No two
+processes of a Go package may register under one name: two names alike, a
+name under a prefix (`room:lobby` beside `room:`), or two prefixes one of
+which begins the other; a name beside a prefix it is not under (`room`
+beside `room:`) may. A process with neither registers as the application
+says, which is not checked.
 
-- **Enforced by:** `check`, `generateFile` (`registered`)
-- **Guards:** TestGenerateRefuses
-- **Broken on purpose:** a name and a prefix both: TestGenerateRefuses.
-  Two processes under one name: TestGenerateRefuses.
+- **Enforced by:** `check`, `checkPackage` (`named`), `service.overlaps`
+- **Guards:** TestGenerateRefuses, TestGenerateChecksThePackage
+- **Broken on purpose:** a name and a prefix both: TestGenerateRefuses. Two
+  names alike: TestGenerateRefuses. A name under a prefix:
+  TestGenerateChecksThePackage, TestGenerateRefuses. A prefix over a name,
+  or a prefix under a prefix checked one way: TestGenerateRefuses each. A
+  name refused beside a prefix it begins, and not under one:
+  TestGenerateChecksThePackage, TestGenerateRefuses. A name after a prefix
+  it is not under refused: TestGenerateChecksThePackage.
 
 ## I10 An address and a child agree on the registered name
 
@@ -184,7 +211,7 @@ afresh at every start.
 - **Guards:** TestGenerate, TestRunUnderASupervisor
 - **Broken on purpose:** the interfaces not embedded, nor written on
   `Unimplemented`: TestGenerate. One handler built for every start:
-  TestGenerate, TestRunUnderASupervisor.
+  TestGenerate, TestGenerateHidesNoImport, TestRunUnderASupervisor.
 
 ## I13 A proto comment is the doc of what it declares
 
@@ -206,7 +233,8 @@ service's. A map is only looked up, never ranged over to write.
 - **Enforced by:** `generateFile`, `generateService`
 - **Guards:** TestGenerateIsStable
 - **Broken on purpose:** services written in a map's order:
-  TestGenerateIsStable.
+  TestGenerateIsStable. A package's files generated once for each of its
+  files asked for: TestGenerate and five others.
 
 ## I15 The plugin takes proto2, proto3 and editions to 2023
 
@@ -217,3 +245,23 @@ so protoc and buf hand it files of each.
 - **Guards:** TestGenerate
 - **Broken on purpose:** editions ending at proto3: TestGenerate. Proto3's
   optional not declared: TestGenerate.
+
+## I16 No local hides an import, and every import is used
+
+A parameter, type parameter or variable the code declares is not named as
+a package the file imports, which it would hide from its function, so a
+package of an rpc's messages may be named `m` or `req`: the local takes a
+`_` after its name until no import has it. A package of the
+application's named `proto`, `proc`, `actor` or `context` is imported as
+`proto1`, say, so the plugin's own keep their names. The file imports what it uses
+and nothing else: `context` only for an rpc, and a send's
+`google.protobuf.Empty` not at all, so a process with no rpcs compiles.
+
+- **Enforced by:** `newLocals`, `generateService`
+- **Guards:** TestGenerateHidesNoImport
+- **Broken on purpose:** locals named as themselves whatever is imported,
+  or the type parameter so: TestGenerateHidesNoImport each. `proto`,
+  `proc`, `actor` or `context` not imported before the application's:
+  TestGenerateHidesNoImport each. `context` imported with no rpc:
+  TestGenerateHidesNoImport. A send's reply type
+  imported: TestGenerateHidesNoImport, and testpb does not build.
