@@ -10,7 +10,8 @@ fails CI when an invariant has no guard, or a guard names none.
 IDs are stable: an invariant that goes keeps its number retired, and a new
 one takes the next.
 
-The breaks were made on 2026-12-05, each an edit of
+The breaks were made on 2026-12-05 (I03's `From` and I17's on
+2026-12-08), each an edit of
 `internal/protocgen/protocgen.go`, run and undone. After each edit the
 test protos' code was generated again (`buf generate`), as a change to the
 generator is committed, so `TestGenerate`'s comparison with
@@ -34,6 +35,7 @@ against the tests that use it.
 - [I14](#i14-the-same-input-writes-the-same-code): The same input writes the same code
 - [I15](#i15-the-plugin-takes-proto2-proto3-and-editions-to-2023): The plugin takes proto2, proto3 and editions to 2023
 - [I16](#i16-no-local-hides-an-import-and-every-import-is-used): No local hides an import, and every import is used
+- [I17](#i17-a-stub-calls-as-what-it-is-bound-to): A stub calls as what it is bound to
 
 ## I01 A file gets code for its processes, and nothing else
 
@@ -83,7 +85,8 @@ can exist.
 ## I03 An rpc is not named as a method the generated code needs
 
 An rpc is not named as a method of `proc.Addr`, which the address embeds
-and whose `Call` and `Send` its methods call, nor as one of the lifecycle
+and whose `Call` and `Send` its methods call, nor as the address's own
+`From`, which makes its stub, nor as one of the lifecycle
 interfaces the handler interface embeds, `Init`, `Terminate`,
 `HandleDown` and `HandleExited` (`reserved`); other names, `CallLink`,
 `HandleCall` or `HandleMessage` say, are left alone.
@@ -91,6 +94,7 @@ interfaces the handler interface embeds, `Init`, `Terminate`,
 - **Enforced by:** `check` (`reserved`)
 - **Guards:** TestGenerateRefuses, TestGenerateAllows
 - **Broken on purpose:** `reserved` not checked: TestGenerateRefuses.
+  `From` not reserved: TestGenerateRefuses.
   `CallLink` reserved, or `HandleCall`: TestGenerateAllows each.
 
 ## I04 Each rpc has a method of its own
@@ -201,7 +205,8 @@ an extension range carries something, and is passed.
 ## I12 A handler runs as an actor, its lifecycle methods part of its interface
 
 `RunS(h)` runs h through `actor.Serve`, so its `Init`, `Terminate`,
-`HandleDown` and `HandleExited` run as under `actor.Run`; `SHandler`
+`HandleDown` and `HandleExited` run as under `actor.Run`, and each rpc's
+method is handed the message's context and its request; `SHandler`
 embeds actor's `Initializer`, `Terminator`, `DownHandler` and
 `ExitedHandler`, so one of another signature does not compile, and
 `UnimplementedSHandler` does nothing in them. `SChild` builds a handler
@@ -254,14 +259,26 @@ package of an rpc's messages may be named `m` or `req`: the local takes a
 `_` after its name until no import has it. A package of the
 application's named `proto`, `proc`, `actor` or `context` is imported as
 `proto1`, say, so the plugin's own keep their names. The file imports what it uses
-and nothing else: `context` only for an rpc, and a send's
-`google.protobuf.Empty` not at all, so a process with no rpcs compiles.
+and nothing else: `context` always, which the lifecycle methods take, and
+a send's `google.protobuf.Empty` not at all, so a process with no rpcs
+compiles.
 
 - **Enforced by:** `newLocals`, `generateService`
 - **Guards:** TestGenerateHidesNoImport
 - **Broken on purpose:** locals named as themselves whatever is imported,
   or the type parameter so: TestGenerateHidesNoImport each. `proto`,
   `proc`, `actor` or `context` not imported before the application's:
-  TestGenerateHidesNoImport each. `context` imported with no rpc:
-  TestGenerateHidesNoImport. A send's reply type
+  TestGenerateHidesNoImport each. A send's reply type
   imported: TestGenerateHidesNoImport, and testpb does not build.
+
+## I17 A stub calls as what it is bound to
+
+`SAddr.From(from)` is an `SStub` with a method per rpc, each the address's
+of the same name, called with `from` as its sender: `from`'s metadata goes
+with it, and the handler's `proc.Sender` is `from`.
+
+- **Enforced by:** `generateService` (the stub)
+- **Guards:** TestGenerate, TestRunUnderASupervisor
+- **Broken on purpose:** `From` binding nothing, so each method called
+  with a nil `Caller`: TestGenerate, and a panic in
+  TestRunUnderASupervisor.

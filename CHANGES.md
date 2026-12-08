@@ -4,6 +4,37 @@ Each release says what broke and how to move, what was added, and what was
 fixed. A change to the code the plugin writes is a change to an
 application's API, and says so.
 
+## v0.3.0 (unreleased)
+
+For braid.services/actor v0.3.0, whose handlers take a context and the
+message. The handler a contract's processes implement takes them too, as
+protoc-gen-go-grpc's server methods do, and the address gains a stub
+bound to its caller. The wire is unchanged.
+
+```sh
+go get -tool braid.services/protoc-gen-braid@v0.3.0
+```
+
+### Breaking
+
+- Requires braid.services/actor v0.3.0 and braid.services/proc v0.3.0.
+- `SHandler`'s methods take `ctx` and the request:
+
+  | v0.2 | v0.3 |
+  |---|---|
+  | `Ping(p *proc.Process[proto.Message], m proc.Msg[proto.Message], req *Ping) (*Pong, error)` | `Ping(ctx context.Context, req *Ping) (*Pong, error)` |
+  | `Clear(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) error` | `Clear(ctx context.Context) error` |
+  | `Init(p *proc.Process[proto.Message]) error`, and the other lifecycle methods | `Init(ctx context.Context) error`, as actor v0.3.0's |
+
+  What used `p` uses `proc.Self(ctx)`, what used `m.From`
+  `proc.Sender(ctx)`, and what used `m.Context(p.Context())` `ctx`.
+- An rpc may not be named `From`, which the address now has.
+
+### Added
+
+- `SStub`, the address bound to the node or process it calls as:
+  `SAddr.From(from)`, whose methods take only `ctx` and the request.
+
 ## v0.2.0 (2026-12-08)
 
 For braid.services/proc v0.2.0, whose `Hooks` is a struct of funcs, and

@@ -19,10 +19,16 @@ For each service marked `braid.v1.process`, a file
 - `EchoAddr`, the address: a method per rpc, a call answered with its
   reply, `Ping(ctx, from, *Ping) (*Pong, error)`, or a send nothing
   answers, `Note(ctx, from, *Note) error`; and `EchoAddrOf(target)`;
+- `EchoStub`, the address bound to the node or process it calls as,
+  `EchoAt("a").From(node)`, whose methods take only `ctx` and the
+  request, `Ping(ctx, *Ping) (*Pong, error)`;
 - for a process with a name, `EchoProcess`, the name, `EchoAt(node)` and
   `EchoGlobal()`; for one with a prefix, the same taking an id;
-- `EchoHandler`, what the process implements: a method per rpc, and
-  actor's `Init`, `Terminate`, `HandleDown` and `HandleExited`;
+- `EchoHandler`, what the process implements: a method per rpc, which
+  takes the message's context and the request,
+  `Ping(ctx, *Ping) (*Pong, error)`, as protoc-gen-go-grpc's server
+  method for the rpc does; and actor's `Init`, `Terminate`, `HandleDown`
+  and `HandleExited`;
 - `UnimplementedEchoHandler`, to embed, which answers the calls an
   implementation leaves out `proc.ErrType`, drops the sends, and does
   nothing in the lifecycle methods;
@@ -150,7 +156,9 @@ message, not `PingRequest`; and every send returns `Empty`.
 
 The handler implements what it handles, and the generated code does the
 rest: the dispatch from a message's type to its method, the actor, the
-supervisor's child, and the address.
+supervisor's child, and the address. A method's `ctx` carries the
+caller's metadata and deadline; `proc.Self(ctx)` is the process, and
+`proc.Sender(ctx)` who sent the message.
 
 ```go
 package main
@@ -158,9 +166,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log/slog"
-
-	"google.golang.org/protobuf/proto"
 
 	"braid.services/actor"
 	"braid.services/proc"
@@ -175,27 +180,22 @@ type counter struct {
 	notes int64
 }
 
-func (*counter) Ping(_ *proc.Process[proto.Message], _ proc.Msg[proto.Message], req *echov1.Ping) (*echov1.Pong, error) {
+func (*counter) Ping(_ context.Context, req *echov1.Ping) (*echov1.Pong, error) {
 	return &echov1.Pong{N: req.GetN()}, nil
 }
 
-func (c *counter) Count(*proc.Process[proto.Message], proc.Msg[proto.Message]) (*echov1.Pong, error) {
+func (c *counter) Count(context.Context) (*echov1.Pong, error) {
 	return &echov1.Pong{N: c.notes}, nil
 }
 
-func (c *counter) Note(*proc.Process[proto.Message], proc.Msg[proto.Message], *echov1.Note) error {
+func (c *counter) Note(context.Context, *echov1.Note) error {
 	c.notes++
 	return nil
 }
 
 func main() {
 	ctx := context.Background()
-	node, err := proc.NewNode(proc.Config{
-		Name:     "a",
-		Resolver: proc.StaticResolver{},
-		Admit:    proc.AdmitAll,
-		Logger:   slog.New(slog.DiscardHandler),
-	})
+	node, err := proc.NewNode(proc.Config{Name: "a"})
 	if err != nil {
 		panic(err)
 	}
@@ -209,16 +209,16 @@ func main() {
 		panic(err)
 	}
 
-	// Its address, on node "a": a method per rpc.
-	echo := echov1.EchoAt("a")
-	pong, err := echo.Ping(ctx, node, &echov1.Ping{N: 7})
+	// Its address on node "a", called from node: a method per rpc.
+	echo := echov1.EchoAt("a").From(node)
+	pong, err := echo.Ping(ctx, &echov1.Ping{N: 7})
 	fmt.Println(pong.GetN(), err)
 	for range 3 {
-		if err := echo.Note(ctx, node, &echov1.Note{Text: "hello"}); err != nil {
+		if err := echo.Note(ctx, &echov1.Note{Text: "hello"}); err != nil {
 			panic(err)
 		}
 	}
-	count, err := echo.Count(ctx, node)
+	count, err := echo.Count(ctx)
 	fmt.Println(count.GetN(), err)
 	// It prints:
 	// 7 <nil>

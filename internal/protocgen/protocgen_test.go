@@ -91,7 +91,7 @@ func method(t *testing.T, f *descriptorpb.FileDescriptorProto, name string) *des
 
 // The plugin writes what is checked in beside the test protos, which buf
 // generate keeps current: one file, for the file with processes in it.
-// Guards I01, I08, I10, I11, I12, I13, I15.
+// Guards I01, I08, I10, I11, I12, I13, I15, I17.
 func TestGenerate(t *testing.T) {
 	resp := run(t, request(t, nil))
 	if resp.Error != nil {
@@ -118,18 +118,22 @@ func TestGenerate(t *testing.T) {
 		"const EchoProcess = \"echo\"", "func EchoAt(node string) EchoAddr", "func EchoGlobal() EchoAddr",
 		"func (c EchoAddr) Note(", "case *Note:",
 		"func (c EchoAddr) Count(ctx context.Context, from proc.Caller) (*Pong, error)", "func (c EchoAddr) Clear(ctx context.Context, from proc.Caller) error",
-		"Count(p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (*Pong, error)",
+		"Count(ctx context.Context) (*Pong, error)",
+		"func (c EchoAddr) From(from proc.Caller) EchoStub {\n\treturn EchoStub{c, from}",
+		"func (c EchoStub) Ping(ctx context.Context, req *Ping) (*Pong, error) {\n\treturn c.addr.Ping(ctx, c.from, req)",
+		"func (c EchoStub) Clear(ctx context.Context) error {\n\treturn c.addr.Clear(ctx, c.from)",
 		"type UnimplementedEchoHandler struct{}", "func (UnimplementedEchoHandler) Ping(",
 		"func RoomProcess(id string) string { return \"room:\" + id }", "func RoomAt(node, id string) RoomAddr", "func RoomGlobal(id string) RoomAddr",
 		"func RoomAddrOf(", "func SinkAddrOf(",
-		"func handleSinkCall(s SinkHandler, p *proc.Process[proto.Message], m proc.Msg[proto.Message]) (proto.Message, error) {\n\treturn nil, proc.ErrType",
-		"switch m.Body.(type) {\n\tcase *Clear:\n\t\treturn s.Flush(p, m)",
-		"func (UnimplementedEchoHandler) Ping(*proc.Process[proto.Message], proc.Msg[proto.Message], *Ping) (*Pong, error)",
+		"func handleSinkCall(s SinkHandler, ctx context.Context, m proto.Message) (proto.Message, error) {\n\treturn nil, proc.ErrType",
+		"switch m.(type) {\n\tcase *Clear:\n\t\treturn s.Flush(ctx)",
+		"func (UnimplementedEchoHandler) Ping(context.Context, *Ping) (*Pong, error)",
+		"func (UnimplementedEchoHandler) Note(ctx context.Context, _ *Note) error {\n\tactor.Log(ctx).Warn(\"echo: dropped Note, which is not implemented\", \"from\", proc.Sender(ctx))",
 		"// Ping is answered with a Pong of the same n. The message's name is the\n// rpc's, so it is qualified.\nfunc (c EchoAddr) Ping(",
 		"func RunEcho(h EchoHandler) func(*proc.Process[proto.Message]) error {\n\treturn actor.Serve(h, handleEchoCall, handleEchoMessage)",
-		"\tactor.Initializer[proto.Message]\n\tactor.Terminator[proto.Message]\n\tactor.DownHandler[proto.Message]\n\tactor.ExitedHandler[proto.Message]\n}",
-		"func (UnimplementedEchoHandler) Init(*proc.Process[proto.Message]) error { return nil }",
-		"func (UnimplementedSinkHandler) Terminate(*proc.Process[proto.Message], error) {}",
+		"\tactor.Initializer\n\tactor.Terminator\n\tactor.DownHandler\n\tactor.ExitedHandler\n}",
+		"func (UnimplementedEchoHandler) Init(context.Context) error { return nil }",
+		"func (UnimplementedSinkHandler) Terminate(context.Context, error) {}",
 		"func EchoChild[H EchoHandler](newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {\n\treturn actor.ChildFunc(EchoProcess, ",
 		"func RoomChild[H RoomHandler](id string, newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {\n\treturn actor.ChildFunc(RoomProcess(id), ",
 		"func SinkChild[H SinkHandler](name string, newHandler func() H, opts ...proc.SpawnOption) actor.ChildSpec {\n\treturn actor.ChildFunc(name, ",
@@ -138,9 +142,9 @@ func TestGenerate(t *testing.T) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	for _, wrong := range []string{"Plain", "RoomProcessAddr", "SinkAt(", "SinkProcess", "SinkGlobal", "_ = req", "_, _ = p, m", "HandleEchoCall"} {
+	for _, wrong := range []string{"Plain", "RoomProcessAddr", "SinkAt(", "SinkProcess", "SinkGlobal", "_ = req", "_, _ = p, m", "HandleEchoCall", "proc.Msg", "[proto.Message]\n"} {
 		if strings.Contains(code, wrong) {
-			t.Errorf("generated %q: a gRPC service, the proto name of a renamed one, or a name for a process with none", wrong)
+			t.Errorf("generated %q: a gRPC service, the proto name of a renamed one, a name for a process with none, or a handler given the message", wrong)
 		}
 	}
 }
@@ -228,7 +232,7 @@ func TestGenerateAllows(t *testing.T) {
 	for _, want := range []string{
 		"func (c RoomAddr) CallLink(ctx", "func (c EchoAddr) ClearAfter(ctx", "func (c EchoAddr) Clear(ctx context.Context, from proc.Caller, req *Clear) error",
 		"func (c EchoAddr) HandleCall(ctx", "func (c EchoAddr) HandleMessage(ctx", "const EchoProcess = \"room\"", "func SinkAddrOf(",
-		"\tcase *Note:\n\t\treturn s.ClearAfter(p, m, req)", "\tcase *Note:\n\t\treturn s.Note(p, m, req)",
+		"\tcase *Note:\n\t\treturn s.ClearAfter(ctx, req)", "\tcase *Note:\n\t\treturn s.Note(ctx, req)",
 	} {
 		if !strings.Contains(code, want) {
 			t.Errorf("missing %q", want)
@@ -249,7 +253,8 @@ func TestGenerateRefuses(t *testing.T) {
 		{func(f *descriptorpb.FileDescriptorProto) {
 			method(t, f, "Note").OutputType = new(".braid.protocgen.test.v1.Pong")
 		}, "Echo.Note: a send answers nothing: it returns google.protobuf.Empty, not braid.protocgen.test.v1.Pong"},
-		{func(f *descriptorpb.FileDescriptorProto) { method(t, f, "Bounce").Name = new("Send") }, "RoomProcess.Send: an rpc may not be named as a method of proc.Addr or of a lifecycle interface"},
+		{func(f *descriptorpb.FileDescriptorProto) { method(t, f, "Bounce").Name = new("Send") }, "RoomProcess.Send: an rpc may not be named as a method of the address or of a lifecycle interface"},
+		{func(f *descriptorpb.FileDescriptorProto) { method(t, f, "Bounce").Name = new("From") }, "RoomProcess.From: an rpc may not be named"},
 		{func(f *descriptorpb.FileDescriptorProto) { method(t, f, "Bounce").Name = new("Init") }, "RoomProcess.Init: an rpc may not be named"},
 		{func(f *descriptorpb.FileDescriptorProto) { method(t, f, "Bounce").Name = new("Addr") }, "RoomProcess.Addr: an rpc may not be named"},
 		{func(f *descriptorpb.FileDescriptorProto) {
@@ -527,7 +532,11 @@ func TestGenerateHidesNoImport(t *testing.T) {
 	req := request(t, nil)
 	req.ProtoFile = append(req.ProtoFile, idle)
 	req.FileToGenerate = []string{idle.GetName()}
-	checkScopes(t, "a process with no rpcs", generated(t, req))
+	code := generated(t, req)
+	checkScopes(t, "a process with no rpcs", code)
+	if !strings.Contains(code, `context "context"`) {
+		t.Errorf("a process with no rpcs does not import context, which its lifecycle methods take:\n%s", code)
+	}
 }
 
 // checkScopes fails t when a parameter, a type parameter or a variable

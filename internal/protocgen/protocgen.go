@@ -38,10 +38,11 @@ const emptyMessage protoreflect.FullName = "google.protobuf.Empty"
 var lifecycle = []string{"Initializer", "Terminator", "DownHandler", "ExitedHandler"}
 
 // reserved are the names an rpc may not have: proc.Addr's methods, which a
-// generated address method would shadow, and the methods of the lifecycle
-// interfaces, which a handler method would collide with in its interface.
+// generated address method would shadow, the address's own From, and the
+// methods of the lifecycle interfaces, which a handler method would collide
+// with in its interface.
 var reserved = []string{
-	"Addr", "Call", "Name", "Node", "PID", "Send", "String",
+	"Addr", "Call", "From", "Name", "Node", "PID", "Send", "String",
 	"HandleDown", "HandleExited", "Init", "Terminate",
 }
 
@@ -199,9 +200,9 @@ func newLocals(g *protogen.GeneratedFile, services []*service) locals {
 	use(protoPkg.Ident("Message"))
 	use(procPkg.Ident("Process"))
 	use(actorPkg.Ident("Serve"))
+	use(contextPkg.Ident("Context"))
 	for _, svc := range services {
 		for _, r := range svc.rpcs {
-			use(contextPkg.Ident("Context"))
 			use(r.m.Input.GoIdent)
 			if r.kind == call {
 				use(r.m.Output.GoIdent)
@@ -267,7 +268,7 @@ func check(s *protogen.Service) (*service, error) {
 		}
 		r := rpc{m: m, empty: m.Desc.Input().Fields().Len() == 0 && m.Desc.Input().ExtensionRanges().Len() == 0}
 		if slices.Contains(reserved, m.GoName) {
-			return nil, fmt.Errorf("%s: an rpc may not be named as a method of proc.Addr or of a lifecycle interface: %s", m.Desc.FullName(), strings.Join(reserved, ", "))
+			return nil, fmt.Errorf("%s: an rpc may not be named as a method of the address or of a lifecycle interface: %s", m.Desc.FullName(), strings.Join(reserved, ", "))
 		}
 		if isSend, _ := proto.GetExtension(m.Desc.Options(), braidv1.E_Send).(bool); isSend {
 			if m.Desc.Output().FullName() != emptyMessage {
@@ -292,7 +293,7 @@ func check(s *protogen.Service) (*service, error) {
 // idents are the identifiers the service's code declares in its package.
 func (svc *service) idents() []string {
 	name := svc.name
-	out := []string{name + "Addr", name + "AddrOf", name + "Handler", "handle" + name + "Call", "handle" + name + "Message", "Unimplemented" + name + "Handler", "Run" + name, name + "Child"}
+	out := []string{name + "Addr", name + "AddrOf", name + "Stub", name + "Handler", "handle" + name + "Call", "handle" + name + "Message", "Unimplemented" + name + "Handler", "Run" + name, name + "Child"}
 	if svc.fixed != "" || svc.prefix != "" {
 		out = append(out, name+"Process", name+"At", name+"Global")
 	}
@@ -324,7 +325,7 @@ func (svc *service) registers() string {
 
 // names are the Go identifiers a service's code is written with.
 type names struct {
-	addr, process, msg, caller, message string
+	addr, process, caller, context, message string
 }
 
 // generateService writes svc's code. The printer puts a blank line before
@@ -332,14 +333,14 @@ type names struct {
 func generateService(g *protogen.GeneratedFile, svc *service, l locals) {
 	s := svc.s
 	name := svc.name
-	client, server := name+"Addr", name+"Handler"
+	client, stub, server := name+"Addr", name+"Stub", name+"Handler"
 	handleCall, handleMessage := "handle"+name+"Call", "handle"+name+"Message"
 	msg := g.QualifiedGoIdent(protoPkg.Ident("Message"))
 	id := names{
 		addr:    g.QualifiedGoIdent(procPkg.Ident("Addr")) + "[" + msg + "]",
 		process: g.QualifiedGoIdent(procPkg.Ident("Process")) + "[" + msg + "]",
-		msg:     g.QualifiedGoIdent(procPkg.Ident("Msg")) + "[" + msg + "]",
 		caller:  g.QualifiedGoIdent(procPkg.Ident("Caller")),
+		context: g.QualifiedGoIdent(contextPkg.Ident("Context")),
 		message: msg,
 	}
 
@@ -381,10 +382,10 @@ func generateService(g *protogen.GeneratedFile, svc *service, l locals) {
 		g.P("}")
 	}
 
-	// The address's methods.
+	// The address's methods, and the stub's, which call them.
+	ctx := l.ctx + " " + id.context
 	for _, r := range svc.rpcs {
 		in := g.QualifiedGoIdent(r.m.Input.GoIdent)
-		ctx := l.ctx + " " + g.QualifiedGoIdent(contextPkg.Ident("Context"))
 		req, arg := ", "+l.req+" *"+in, l.req
 		if r.empty {
 			req, arg = "", "&"+in+"{}"
@@ -401,26 +402,48 @@ func generateService(g *protogen.GeneratedFile, svc *service, l locals) {
 		}
 		g.P("}")
 	}
+	g.P("// ", stub, " is an address bound to the node or process its calls and sends")
+	g.P("// are made as: ", client, "'s methods, without from.")
+	g.P("type ", stub, " struct {")
+	g.P("addr ", client)
+	g.P("from ", id.caller)
+	g.P("}")
+	g.P("// From binds ", l.c, " to ", l.from, ", the node or process its calls and sends are made as.")
+	g.P("func (", l.c, " ", client, ") From(", l.from, " ", id.caller, ") ", stub, " {")
+	g.P("return ", stub, "{", l.c, ", ", l.from, "}")
+	g.P("}")
+	for _, r := range svc.rpcs {
+		req, arg := handlerReq(g, r, l.req), ""
+		if !r.empty {
+			arg = ", " + l.req
+		}
+		g.P("// ", r.m.GoName, " is ", client, ".", r.m.GoName, ", from the stub's node or process.")
+		g.P("func (", l.c, " ", stub, ") ", r.m.GoName, "(", ctx, req, ") ", handlerResult(g, r), " {")
+		g.P("return ", l.c, ".addr.", r.m.GoName, "(", l.ctx, ", ", l.c, ".from", arg, ")")
+		g.P("}")
+	}
 
 	// The handler, its dispatch, and the implementation of nothing.
-	pm := l.p + " *" + id.process + ", " + l.m + " " + id.msg
+	logged := g.QualifiedGoIdent(actorPkg.Ident("Log")) + "(" + l.ctx + ").Warn"
+	sender := g.QualifiedGoIdent(procPkg.Ident("Sender")) + "(" + l.ctx + ")"
 	g.P("// ", server, " is what a process of the ", name, " service does with what it is")
 	g.P("// sent: a method per call, whose result is the reply, as actor.CallHandler's")
-	g.P("// is, and one per send; and the actor's Init, Terminate, HandleDown and")
-	g.P("// HandleExited, so that one of another signature does not compile. Run", name)
-	g.P("// and ", name, "Child run it as an actor; Unimplemented", server, " answers for the")
-	g.P("// methods an implementation leaves out.")
+	g.P("// is, and one per send, each given the message's context; and the actor's")
+	g.P("// Init, Terminate, HandleDown and HandleExited, so that one of another")
+	g.P("// signature does not compile. Run", name, " and ", name, "Child run it as an actor;")
+	g.P("// Unimplemented", server, " answers for the methods an implementation leaves out.")
 	g.P("type ", server, " interface {")
 	for _, r := range svc.rpcs {
-		g.P(r.m.GoName, "(", pm, handlerReq(g, r, l.req), ") ", handlerResult(g, r))
+		g.P(r.m.GoName, "(", ctx, handlerReq(g, r, l.req), ") ", handlerResult(g, r))
 	}
 	for _, i := range lifecycle {
-		g.P(g.QualifiedGoIdent(actorPkg.Ident(i)), "[", id.message, "]")
+		g.P(g.QualifiedGoIdent(actorPkg.Ident(i)))
 	}
 	g.P("}")
+	cm := ctx + ", " + l.m + " " + id.message
 	g.P("// ", handleCall, " answers a call to a process of the ", name, " service through ", l.s, ";")
 	g.P("// a call of another type is answered proc.ErrType.")
-	g.P("func ", handleCall, "(", l.s, " ", server, ", ", pm, ") (", id.message, ", error) {")
+	g.P("func ", handleCall, "(", l.s, " ", server, ", ", cm, ") (", id.message, ", error) {")
 	dispatch(g, svc.rpcs, call, l)
 	g.P("return nil, ", g.QualifiedGoIdent(procPkg.Ident("ErrType")))
 	g.P("}")
@@ -428,9 +451,9 @@ func generateService(g *protogen.GeneratedFile, svc *service, l locals) {
 	g.P("// a message of another type is logged and dropped, as actor.CallsOnly drops")
 	g.P("// one. A message the process is sent other than through its address is")
 	g.P("// declared as a send too.")
-	g.P("func ", handleMessage, "(", l.s, " ", server, ", ", pm, ") error {")
+	g.P("func ", handleMessage, "(", l.s, " ", server, ", ", cm, ") error {")
 	dispatch(g, svc.rpcs, send, l)
-	g.P(l.p, `.Log().Warn("`, lowerFirst(name), `: dropped a message that is not one of its sends", "from", `, l.m, ".From, \"type\", ", g.QualifiedGoIdent(protoPkg.Ident("MessageName")), "(", l.m, ".Body))")
+	g.P(logged, `("`, lowerFirst(name), `: dropped a message that is not one of its sends", "from", `, sender, `, "type", `, g.QualifiedGoIdent(protoPkg.Ident("MessageName")), "(", l.m, "))")
 	g.P("return nil")
 	g.P("}")
 	g.P("// Unimplemented", server, " answers proc.ErrType to every call, drops every send,")
@@ -442,23 +465,23 @@ func generateService(g *protogen.GeneratedFile, svc *service, l locals) {
 	unimplemented := "func (Unimplemented" + server + ") "
 	for _, r := range svc.rpcs {
 		if r.kind == send {
-			g.P(unimplemented, r.m.GoName, "(", pm, handlerReq(g, r, l.req), ") error {")
-			g.P(l.p, `.Log().Warn("`, lowerFirst(name), `: dropped `, r.m.GoName, `, which is not implemented", "from", `, l.m, ".From)")
+			g.P(unimplemented, r.m.GoName, "(", ctx, handlerReq(g, r, "_"), ") error {")
+			g.P(logged, `("`, lowerFirst(name), `: dropped `, r.m.GoName, `, which is not implemented", "from", `, sender, ")")
 			g.P("return nil")
 		} else {
-			g.P(unimplemented, r.m.GoName, "(*", id.process, ", ", id.msg, handlerReq(g, r, ""), ") ", handlerResult(g, r), " {")
+			g.P(unimplemented, r.m.GoName, "(", id.context, handlerReq(g, r, ""), ") ", handlerResult(g, r), " {")
 			g.P("return nil, ", g.QualifiedGoIdent(procPkg.Ident("ErrType")))
 		}
 		g.P("}")
 		g.P()
 	}
-	g.P(unimplemented, "Init(*", id.process, ") error { return nil }")
+	g.P(unimplemented, "Init(", id.context, ") error { return nil }")
 	g.P()
-	g.P(unimplemented, "Terminate(*", id.process, ", error) {}")
+	g.P(unimplemented, "Terminate(", id.context, ", error) {}")
 	g.P()
-	g.P(unimplemented, "HandleDown(*", id.process, ", ", g.QualifiedGoIdent(procPkg.Ident("Down")), ") error { return nil }")
+	g.P(unimplemented, "HandleDown(", id.context, ", ", g.QualifiedGoIdent(procPkg.Ident("Down")), ") error { return nil }")
 	g.P()
-	g.P(unimplemented, "HandleExited(*", id.process, ", ", g.QualifiedGoIdent(procPkg.Ident("Exited")), ") error { return nil }")
+	g.P(unimplemented, "HandleExited(", id.context, ", ", g.QualifiedGoIdent(procPkg.Ident("Exited")), ") error { return nil }")
 
 	// The actor, and a supervisor's child of it.
 	fn := "func(*" + id.process + ") error"
@@ -493,8 +516,8 @@ func generateService(g *protogen.GeneratedFile, svc *service, l locals) {
 	g.P("}")
 }
 
-// handlerReq is the request parameter of a handler method, named req or
-// not, when req is "": none for a request with no fields.
+// handlerReq is the request parameter of a handler method, named req, or
+// not when req is "": none for a request with no fields.
 func handlerReq(g *protogen.GeneratedFile, r rpc, req string) string {
 	if r.empty {
 		return ""
@@ -532,16 +555,16 @@ func dispatch(g *protogen.GeneratedFile, rpcs []rpc, k kind, l locals) {
 		return
 	}
 	if slices.ContainsFunc(cases, func(r rpc) bool { return !r.empty }) {
-		g.P("switch ", l.req, " := ", l.m, ".Body.(type) {")
+		g.P("switch ", l.req, " := ", l.m, ".(type) {")
 	} else {
-		g.P("switch ", l.m, ".Body.(type) {")
+		g.P("switch ", l.m, ".(type) {")
 	}
 	for _, r := range cases {
 		g.P("case *", g.QualifiedGoIdent(r.m.Input.GoIdent), ":")
 		if r.empty {
-			g.P("return ", l.s, ".", r.m.GoName, "(", l.p, ", ", l.m, ")")
+			g.P("return ", l.s, ".", r.m.GoName, "(", l.ctx, ")")
 		} else {
-			g.P("return ", l.s, ".", r.m.GoName, "(", l.p, ", ", l.m, ", ", l.req, ")")
+			g.P("return ", l.s, ".", r.m.GoName, "(", l.ctx, ", ", l.req, ")")
 		}
 	}
 	g.P("}")

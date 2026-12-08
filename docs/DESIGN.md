@@ -73,6 +73,15 @@ get wrong. For a service `S` marked `braid.v1.process`:
   and nothing checks it against what the process answers, nor the request
   against what it takes, since the mailbox is `proto.Message`. The method
   names both once, from the proto: `Ping(ctx, from, *Ping) (*Pong, error)`.
+- **`SStub`**, `SAddr.From(from)`: the address bound to the node or
+  process it calls as, whose methods are the address's without `from`,
+  `Ping(ctx, *Ping) (*Pong, error)`. What holds a process's address, an
+  HTTP handler or a struct of an application's, holds a stub and calls it
+  as it would a gRPC client; a handler binds `proc.Self(ctx)`. A stub
+  never bound, or bound to `proc.Self` of a context of no process, fails
+  each call and send with proc's error for a nil `Caller`. `Stub`, not
+  `Client`, which protoc-gen-go-grpc writes for a service of the same
+  name.
 - **`SAddrOf(t)`**, the address of a PID, a `Name` or a `Global`. It is the
   one way to address a process the plugin does not name, and what `SAt`
   and `SGlobal` are written over, so the address's representation stays
@@ -84,7 +93,14 @@ get wrong. For a service `S` marked `braid.v1.process`:
   registers it cannot disagree (I10).
 - **`SHandler`**, the process's side: a method per rpc, its signature fixed
   by the proto, and actor's four lifecycle interfaces, so a forgotten rpc,
-  or an `Init` of another signature, is a compile error (I12).
+  or an `Init` of another signature, is a compile error (I12). A method
+  takes the message's context and its request: a call's,
+  `Ping(ctx, *Ping) (*Pong, error)`, is the signature protoc-gen-go-grpc
+  writes for the rpc's server method, so a gRPC method's body moves into a
+  process unchanged. Two differ: a request with no fields is left out
+  (I11), and a send returns only an error, where gRPC's returns `Empty`
+  too. What a method needs of the process and the message is in `ctx`
+  (`proc.Self`, `proc.Sender`, the metadata and the caller's deadline).
 - **`UnimplementedSHandler`**, to embed: it answers `proc.ErrType` to the
   calls an implementation leaves out and logs and drops the sends, so an
   rpc added to the contract breaks no implementation; and it has the
@@ -163,7 +179,8 @@ each rule and its tests.
 - **Reserved names.** An rpc is not named as a method of `proc.Addr`,
   which the address embeds (`Addr`, `Call`, `Name`, `Node`, `PID`, `Send`,
   `String`): its method would shadow `Call` and `Send`, which the address's
-  methods call, and change what the others mean. Nor as a lifecycle
+  methods call, and change what the others mean. Nor `From`, the
+  address's own, which makes its stub. Nor as a lifecycle
   method, `Init`, `Terminate`, `HandleDown` or `HandleExited`, which the
   handler interface embeds. `HandleCall` and `HandleMessage` are free: the
   handler is no `actor.Handler`, and `Serve` looks for neither on it.
@@ -172,7 +189,7 @@ each rule and its tests.
   generated function's parameters and variables take a `_` after their
   name until no import has it, as they would hide the package from the
   function (I16). The file imports what its code names and nothing else,
-  `context` only for an rpc.
+  `context` always, which the lifecycle methods take.
 - **Dispatch by type.** A message is handed to an rpc by its type, so no
   two rpcs of one kind take one message; a call and a send may (I07).
 - **What a process is.** No streaming, and a send returns `Empty` (I06); a

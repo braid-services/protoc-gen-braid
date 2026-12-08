@@ -113,9 +113,11 @@ can share a file. A file with no process gets no file.
 
 **What is written, per service `S`.** `SAddr`, an address embedding
 `proc.Addr[proto.Message]` with a method per rpc, and `SAddrOf(Target)`;
+`SStub`, `SAddr.From(caller)`, the address bound to its caller;
 for a process with a `name`, `SProcess`, `SAt(node)` and `SGlobal()`, and
 for one with a `prefix`, the same taking an id. The process's side is
-`SHandler`, an interface with a method per rpc; `handleSCall` and
+`SHandler`, an interface with a method per rpc, each taking the message's
+context and the request; `handleSCall` and
 `handleSMessage`, unexported, which dispatch a message to it by its type;
 and `UnimplementedSHandler`,
 which answers `proc.ErrType` to every call, logs and drops every send, and
@@ -131,7 +133,7 @@ supervisor's child registered as the process's name, `SChild(newHandler)`,
 name, a prefix or neither, building its handler afresh at every start.
 
 **Refused, with the rpc or service named.** Streaming; a send that returns
-anything but `Empty`; an rpc named as a method of `proc.Addr` or of a
+anything but `Empty`; an rpc named as a method of `proc.Addr`, `From`, or of a
 lifecycle interface (`reserved`); two rpcs of one kind taking one message,
 since a message is dispatched by its type; two rpcs of one Go name; a
 `go_name` that is not an exported identifier; a process with both a name
