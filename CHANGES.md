@@ -4,6 +4,31 @@ Each release says what broke and how to move, what was added, and what was
 fixed. A change to the code the plugin writes is a change to an
 application's API, and says so.
 
+## v0.2.0 (2026-12-08)
+
+For braid.services/proc v0.2.0, whose `Hooks` is a struct of funcs, and
+actor v0.2.0. The code the plugin writes, and the options it reads, are
+v0.1.0's.
+
+```sh
+go get -tool braid.services/protoc-gen-braid@v0.2.0
+```
+
+### Breaking
+
+- Requires braid.services/actor v0.2.0 and braid.services/proc v0.2.1.
+  proc v0.2.0 made `Hooks` a struct of funcs and removed `NopHooks` and
+  `JoinHooks`: code that implements proc's `Hooks`, or uses either, moves
+  as
+  [proc's notes](https://github.com/braid-services/proc/blob/v0.2.0/CHANGES.md#v020-2026-12-08)
+  say.
+
+### Fixed
+
+- The README copied `options.proto` with `cp`, which gave the copy the
+  module cache's read-only mode, so the next copy over it, an upgrade's,
+  failed with "Permission denied". It copies with `cp -f`.
+
 ## v0.1.0 (2026-12-05)
 
 The first release of `braid.services/protoc-gen-braid`: a protoc plugin
