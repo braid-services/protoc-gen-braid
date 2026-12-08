@@ -4,7 +4,7 @@ Each release says what broke and how to move, what was added, and what was
 fixed. A change to the code the plugin writes is a change to an
 application's API, and says so.
 
-## v0.3.0 (unreleased)
+## v0.3.0 (2026-12-09)
 
 For braid.services/actor v0.3.0, whose handlers take a context and the
 message. The handler a contract's processes implement takes them too, as
