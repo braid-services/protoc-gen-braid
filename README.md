@@ -233,6 +233,9 @@ module.
 
 ## More
 
+- The guide on braid.services:
+  [contracts in protobuf](https://braid.services/docs/contracts), and a
+  [service built with one](https://braid.services/docs/build).
 - [docs/DESIGN.md](docs/DESIGN.md): the forms a contract takes, what is
   generated and why, and the rules the plugin holds a contract to.
 - [docs/INVARIANTS.md](docs/INVARIANTS.md): what the plugin promises, and
