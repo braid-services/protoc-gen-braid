@@ -4,6 +4,19 @@ Each release says what broke and how to move, what was added, and what was
 fixed. A change to the code the plugin writes is a change to an
 application's API, and says so.
 
+## v0.6.0 (2026-12-16)
+
+Requires actor v0.6.0. The plugin generates the same code and reads the
+same options as v0.5.0. No regeneration is needed for this upgrade.
+
+Requires [proc v0.6.0](https://github.com/braid-services/proc/releases/tag/v0.6.0).
+Its wire is compatible with v0.5.0, but `proc.Info` now contains a slice.
+Compare individual fields and use `proc.PID` rather than `proc.Info` as a map key.
+
+```sh
+go get -tool braid.services/protoc-gen-braid@v0.6.0
+```
+
 ## v0.5.0 (2026-12-12)
 
 For braid.services/proc v0.5.0, whose wire is new: a cluster moves to it all
