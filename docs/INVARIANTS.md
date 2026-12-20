@@ -73,7 +73,7 @@ can exist.
   TestGenerateChecksThePackage
 - **Broken on purpose:** `taken` not looked up, or another service's code
   not in it: TestGenerateChecksThePackage, TestGenerateRefuses. No nested
-  enum, oneof wrapper, enum value, enum's name or value map, default,
+  message, nested enum, oneof wrapper, enum value, enum's name or value map, default,
   extension or nested extension in it: TestGenerateRefuses each. Only the
   files asked for checked, or each file alone, or a refused process of a
   file only imported refusing the run, every process of such a file
@@ -269,7 +269,10 @@ compiles.
   or the type parameter so: TestGenerateHidesNoImport each. `proto`,
   `proc`, `actor` or `context` not imported before the application's:
   TestGenerateHidesNoImport each. A send's reply type
-  imported: TestGenerateHidesNoImport, and testpb does not build.
+  imported: TestGenerateHidesNoImport, and testpb does not build. The
+  package of a request, or of a response, not imported before the locals are
+  named: nothing failed, as the other's was the same;
+  TestGenerateHidesNoImport has each alone.
 
 ## I17 A stub calls as what it is bound to
 

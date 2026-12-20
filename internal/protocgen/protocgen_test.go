@@ -294,6 +294,14 @@ func TestGenerateRefuses(t *testing.T) {
 			proto.SetExtension(f.Service[2].Options, braidv1.E_Process, &braidv1.ProcessOptions{GoName: "Note_"})
 		}, "Sink: it would generate Note_Addr, which enum braid.protocgen.test.v1.Note.Addr is named already"},
 		{func(f *descriptorpb.FileDescriptorProto) {
+			for _, m := range f.MessageType {
+				if m.GetName() == "Note" {
+					m.NestedType = append(m.NestedType, &descriptorpb.DescriptorProto{Name: new("Addr")})
+				}
+			}
+			proto.SetExtension(f.Service[2].Options, braidv1.E_Process, &braidv1.ProcessOptions{GoName: "Note_"})
+		}, "Sink: it would generate Note_Addr, which message braid.protocgen.test.v1.Note.Addr is named already"},
+		{func(f *descriptorpb.FileDescriptorProto) {
 			proto.SetExtension(f.Service[2].Options, braidv1.E_Process, &braidv1.ProcessOptions{GoName: "Echo"})
 		}, "Sink: it would generate EchoAddr, which service braid.protocgen.test.v1.Echo generates already"},
 		{func(f *descriptorpb.FileDescriptorProto) {
@@ -492,39 +500,47 @@ func TestGenerateChecksThePackage(t *testing.T) {
 
 // No parameter or variable of the code is named as a package the file
 // imports, which it would hide from the function, whatever the package of
-// an rpc's messages is named, and one named as the plugin's own takes the
+// an rpc's request, its response or both is named, and one named as the plugin's own takes the
 // digit; and every package imported is used, in a file whose one process
 // has no rpcs too.
 // Guards I16.
 func TestGenerateHidesNoImport(t *testing.T) {
-	for _, pkg := range []string{"c", "ctx", "from", "req", "s", "p", "m", "h", "t", "node", "id", "name", "newHandler", "opts", "H", "proto", "proc", "actor", "context"} {
-		other := file("other.proto", "braid.protocgen.other.v1", "example.com/other/"+pkg)
-		other.MessageType = []*descriptorpb.DescriptorProto{
-			{Name: new("Thing"), Field: []*descriptorpb.FieldDescriptorProto{{
-				Name: new("n"), Number: new(int32(1)), JsonName: new("n"),
-				Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum(),
-			}}},
-			{Name: new("Nil")},
+	const thing = ".braid.protocgen.other.v1.Thing"
+	drop := &descriptorpb.MethodDescriptorProto{Name: new("Drop"), InputType: new(thing), OutputType: new(".google.protobuf.Empty"), Options: sendOption()}
+	for what, rpcs := range map[string][]*descriptorpb.MethodDescriptorProto{
+		"a request":  {drop},
+		"a response": {{Name: new("Take"), InputType: new(".braid.protocgen.test.v1.Note"), OutputType: new(thing)}},
+		"both": {
+			{Name: new("Take"), InputType: new(thing), OutputType: new(thing)},
+			{Name: new("Tick"), InputType: new(".braid.protocgen.other.v1.Nil"), OutputType: new(thing)},
+			drop,
+		},
+	} {
+		for _, pkg := range []string{"c", "ctx", "from", "req", "s", "p", "m", "h", "t", "node", "id", "name", "newHandler", "opts", "H", "proto", "proc", "actor", "context"} {
+			other := file("other.proto", "braid.protocgen.other.v1", "example.com/other/"+pkg)
+			other.MessageType = []*descriptorpb.DescriptorProto{
+				{Name: new("Thing"), Field: []*descriptorpb.FieldDescriptorProto{{
+					Name: new("n"), Number: new(int32(1)), JsonName: new("n"),
+					Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(), Type: descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum(),
+				}}},
+				{Name: new("Nil")},
+			}
+			req := request(t, func(f *descriptorpb.FileDescriptorProto) {
+				f.Dependency = append(f.Dependency, "other.proto")
+				sink := f.Service[2] // with no name, so its Child takes one
+				sink.Method = append(sink.Method, rpcs...)
+			})
+			req.ProtoFile = append(req.ProtoFile, other)
+			code := generated(t, req)
+			as := pkg // the plugin's own packages keep their names
+			if slices.Contains([]string{"proto", "proc", "actor", "context"}, pkg) {
+				as += "1"
+			}
+			if !strings.Contains(code, as+` "example.com/other/`+pkg+`"`) {
+				t.Fatalf("%s of %s: no import of example.com/other/%s as %s:\n%s", what, pkg, pkg, as, code)
+			}
+			checkScopes(t, what+" of "+pkg, code)
 		}
-		req := request(t, func(f *descriptorpb.FileDescriptorProto) {
-			f.Dependency = append(f.Dependency, "other.proto")
-			sink := f.Service[2] // with no name, so its Child takes one
-			sink.Method = append(sink.Method,
-				&descriptorpb.MethodDescriptorProto{Name: new("Take"), InputType: new(".braid.protocgen.other.v1.Thing"), OutputType: new(".braid.protocgen.other.v1.Thing")},
-				&descriptorpb.MethodDescriptorProto{Name: new("Tick"), InputType: new(".braid.protocgen.other.v1.Nil"), OutputType: new(".braid.protocgen.other.v1.Thing")},
-				&descriptorpb.MethodDescriptorProto{Name: new("Drop"), InputType: new(".braid.protocgen.other.v1.Thing"), OutputType: new(".google.protobuf.Empty"), Options: sendOption()},
-			)
-		})
-		req.ProtoFile = append(req.ProtoFile, other)
-		code := generated(t, req)
-		as := pkg // the plugin's own packages keep their names
-		if slices.Contains([]string{"proto", "proc", "actor", "context"}, pkg) {
-			as += "1"
-		}
-		if !strings.Contains(code, as+` "example.com/other/`+pkg+`"`) {
-			t.Fatalf("%s: no import of example.com/other/%s as %s:\n%s", pkg, pkg, as, code)
-		}
-		checkScopes(t, pkg, code)
 	}
 
 	idle := file("protocgen/testpb/idle/idle.proto", "braid.protocgen.idle.v1", "braid.services/protoc-gen-braid/internal/protocgen/testpb/idle;idle")
