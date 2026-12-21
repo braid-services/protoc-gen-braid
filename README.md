@@ -92,8 +92,8 @@ process can share a file.
 
 ## Generating
 
-The plugins are tools of the application's module, at the versions its
-generated code is written for:
+Use Go 1.27.5 or later. The plugins are tools of the application's
+module, at the versions its generated code is written for:
 
 ```sh
 go get -tool google.golang.org/protobuf/cmd/protoc-gen-go braid.services/protoc-gen-braid

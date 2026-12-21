@@ -4,6 +4,24 @@ Each release says what broke and how to move, what was added, and what was
 fixed. A change to the code the plugin writes is a change to an
 application's API, and says so.
 
+## v0.7.0 (2026-12-21)
+
+The generated API, the accepted contracts and `options.proto` are
+unchanged. No regeneration is needed for this upgrade.
+
+Requires [actor v0.7.0](https://github.com/braid-services/actor/releases/tag/v0.7.0).
+An actor told to exit finishes its current handler but does not handle
+queued messages. Wait for a reply before stopping an actor if the work
+must finish.
+
+Requires Go 1.27.5 and [proc v0.7.0](https://github.com/braid-services/proc/releases/tag/v0.7.0).
+`Receive` now reports an exit before queued mail. To finish queued work,
+ask the process to stop with a message rather than calling `Exit`.
+
+```sh
+go get -tool braid.services/protoc-gen-braid@v0.7.0
+```
+
 ## v0.6.0 (2026-12-16)
 
 Requires actor v0.6.0. The plugin generates the same code and reads the
